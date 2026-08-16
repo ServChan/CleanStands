@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "cleanstands",
+  "version": "${version}",
+  "name": "CleanStands",
+  "description": "Completely disables rendering of armor stands, held items, equipment, and name tags with hotkey and in-game settings.",
+  "authors": [
+    "LTS_Server"
+  ],
+  "contact": {
+    "sources": "https://github.com/ServChan/CleanStands",
+    "issues": "https://github.com/ServChan/CleanStands/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/cleanstands/icon.png",
+  "environment": "client",
+  "mixins": [
+    "cleanstands.client.mixins.json"
+  ],
+  "entrypoints": {
+    "client": [
+      "org.lts.cleanstands.CleanStandsClient"
+    ],
+    "modmenu": [
+      "org.lts.cleanstands.compat.CleanStandsModMenu"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": ">=26.1.2 <=26.2",
+    "java": ">=25",
+    "fabric-rendering-v1": "*",
+    "fabric-lifecycle-events-v1": "*",
+    "fabric-key-mapping-api-v1": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}

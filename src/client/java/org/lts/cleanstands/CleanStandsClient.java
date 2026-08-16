@@ -1,0 +1,66 @@
+package org.lts.cleanstands;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
+import org.lwjgl.glfw.GLFW;
+import org.lts.cleanstands.gui.CleanStandsConfigScreen;
+
+public final class CleanStandsClient implements ClientModInitializer {
+    public static final String MOD_ID = "cleanstands";
+
+    private static KeyMapping toggleKey;
+    private static KeyMapping configKey;
+
+    @Override
+    public void onInitializeClient() {
+        CleanStandsConfig.load();
+
+        KeyMapping.Category category = KeyMapping.Category.register(
+                Identifier.fromNamespaceAndPath(MOD_ID, "general")
+        );
+
+        toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.cleanstands.toggle",
+                GLFW.GLFW_KEY_H,
+                category
+        ));
+
+        configKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.cleanstands.config",
+                GLFW.GLFW_KEY_UNKNOWN,
+                category
+        ));
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (toggleKey.consumeClick()) {
+                CleanStandsConfig config = CleanStandsConfig.getInstance();
+                config.hideArmorStands = !config.hideArmorStands;
+                CleanStandsConfig.save(config);
+
+                if (client.player != null) {
+                    if (config.showNotifications) {
+                        Component prefix = Component.literal("[CleanStands] ").withStyle(ChatFormatting.GOLD);
+                        Component status = config.hideArmorStands
+                                ? Component.translatable("cleanstands.toast.hidden").withStyle(ChatFormatting.RED)
+                                : Component.translatable("cleanstands.toast.visible").withStyle(ChatFormatting.GREEN);
+                        client.player.sendOverlayMessage(prefix.copy().append(status));
+                    }
+
+                    if (config.playSounds) {
+                        client.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.6f, config.hideArmorStands ? 1.2f : 0.8f);
+                    }
+                }
+            }
+
+            while (configKey.consumeClick()) {
+                client.setScreenAndShow(new CleanStandsConfigScreen(MinecraftScreenAccess.getScreen(client)));
+            }
+        });
+    }
+}
