@@ -15,6 +15,7 @@ public final class CleanStandsClient implements ClientModInitializer {
     public static final String MOD_ID = "cleanstands";
 
     private static KeyMapping toggleKey;
+    private static KeyMapping toggleItemFramesKey;
     private static KeyMapping configKey;
 
     @Override
@@ -31,6 +32,12 @@ public final class CleanStandsClient implements ClientModInitializer {
                 category
         ));
 
+        toggleItemFramesKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.cleanstands.toggle_item_frames",
+                GLFW.GLFW_KEY_UNKNOWN,
+                category
+        ));
+
         configKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.cleanstands.config",
                 GLFW.GLFW_KEY_UNKNOWN,
@@ -41,6 +48,9 @@ public final class CleanStandsClient implements ClientModInitializer {
             while (toggleKey.consumeClick()) {
                 CleanStandsConfig config = CleanStandsConfig.getInstance();
                 config.hideArmorStands = !config.hideArmorStands;
+                if (config.hideArmorStands) {
+                    config.enabled = true;
+                }
                 CleanStandsConfig.save(config);
 
                 if (client.player != null) {
@@ -53,7 +63,32 @@ public final class CleanStandsClient implements ClientModInitializer {
                     }
 
                     if (config.playSounds) {
-                        client.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.6f, config.hideArmorStands ? 1.2f : 0.8f);
+                        client.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.6f,
+                                config.hideArmorStands ? 1.2f : 0.8f);
+                    }
+                }
+            }
+
+            while (toggleItemFramesKey.consumeClick()) {
+                CleanStandsConfig config = CleanStandsConfig.getInstance();
+                config.optimizeItemFrames = !config.optimizeItemFrames;
+                if (config.optimizeItemFrames) {
+                    config.enabled = true;
+                }
+                CleanStandsConfig.save(config);
+
+                if (client.player != null) {
+                    if (config.showNotifications) {
+                        Component prefix = Component.literal("[CleanStands] ").withStyle(ChatFormatting.GOLD);
+                        Component status = config.optimizeItemFrames
+                                ? Component.translatable("cleanstands.toast.frames_optimized").withStyle(ChatFormatting.GREEN)
+                                : Component.translatable("cleanstands.toast.frames_vanilla").withStyle(ChatFormatting.YELLOW);
+                        client.player.sendOverlayMessage(prefix.copy().append(status));
+                    }
+
+                    if (config.playSounds) {
+                        client.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.6f,
+                                config.optimizeItemFrames ? 1.2f : 0.8f);
                     }
                 }
             }

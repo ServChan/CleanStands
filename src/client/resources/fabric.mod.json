@@ -3,7 +3,7 @@
   "id": "cleanstands",
   "version": "${version}",
   "name": "CleanStands",
-  "description": "Completely disables rendering of armor stands, held items, equipment, and name tags with hotkey and in-game settings.",
+  "description": "Optimizes armor stands and item frames with a configurable hotkey, model hiding, and distance culling.",
   "authors": [
     "LTS_Server"
   ],

@@ -1,6 +1,6 @@
 # CleanStands
 
-**CleanStands** is a lightweight, client-side Fabric mod for Minecraft 26.1.2–26.2 designed to completely disable the rendering of armor stands, held items in their hands, worn armor, and name tags/holograms.
+**CleanStands** is a lightweight, client-side Fabric mod for Minecraft 26.1.2–26.2 that optimizes crowded armor-stand and item-frame areas.
 
 Created to provide maximum visual cleanliness and performance in crowded server lobbies, shop districts, and multiplayer areas cluttered with floating text and armor stand decorations.
 
@@ -8,7 +8,8 @@ Created to provide maximum visual cleanliness and performance in crowded server 
 
 ## Features
 
-- **Master Hotkey Toggle (`H`)**: Instantly toggle armor stand rendering on or off during gameplay.
+- **Configurable Armor-Stand Hotkey (`H` by default)**: Instantly toggle armor stands and their holograms. Rebind it under Options -> Controls -> Key Binds -> CleanStands.
+- **Separate Item-Frame Hotkey (unbound by default)**: Toggle item-frame optimizations without changing armor-stand settings.
 - **Full Visual Hiding**:
   - Hides armor stand models (body, arms, head, base plate).
   - Hides items held in armor stand hands and armor worn.
@@ -18,6 +19,11 @@ Created to provide maximum visual cleanliness and performance in crowded server 
   - **Markers / Invisible Only**: Targets only invisible/marker armor stands (floating holograms/server text) while keeping decorative visible mannequins.
 - **Granular Customization**:
   - Independent toggles for models, held items/armor, and name tags.
+  - Quick armor-stand modes: visible, fully hidden, or names only.
+- **Item Frame Optimization**:
+  - Hides the wooden/glowing frame model while keeping its item or map visible and interactive.
+  - Fully culls distant item frames before render-state extraction for a larger performance gain.
+  - Configurable full-render distances: 16, 24, 32, 48, 64, 96 blocks, or Unlimited.
 - **Visual & Audio Feedback**:
   - Clean actionbar status notifications (`[CleanStands] Armor Stands: HIDDEN` / `VISIBLE`).
   - Subtle sound feedback when toggling via hotkey.
@@ -32,7 +38,8 @@ Created to provide maximum visual cleanliness and performance in crowded server 
 
 | Key | Action | Configurable |
 |---|---|---|
-| `H` | Toggle Armor Stand Hiding | Yes (Options -> Controls -> Key Binds -> CleanStands) |
+| `H` | Toggle armor stands and holograms | Yes (Options -> Controls -> Key Binds -> CleanStands) |
+| `Unbound` | Toggle item-frame optimizations | Yes (Options -> Controls -> Key Binds -> CleanStands) |
 | `Unbound` | Open CleanStands Settings GUI | Yes (Options -> Controls -> Key Binds -> CleanStands) |
 
 ---
@@ -67,7 +74,7 @@ Atomic writes with automatic `.bak` backup recovery ensure settings are never co
 .\gradlew.bat clean build -Pminecraft_version=26.2
 ```
 
-Distributable JAR will be located in `build/libs/cleanstands-1.0.0.jar`.
+Distributable JAR will be located in `build/libs/cleanstands-1.2.0.jar`.
 
 ---
 

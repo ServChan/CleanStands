@@ -1,28 +1,24 @@
 package org.lts.cleanstands.mixin;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.ArmorStandRenderer;
 import net.minecraft.client.renderer.entity.state.ArmorStandRenderState;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import org.lts.cleanstands.CleanStandsConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ArmorStandRenderer.class)
 public abstract class ArmorStandRendererMixin {
-    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/ArmorStandRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+    @Inject(method = "getRenderType(Lnet/minecraft/client/renderer/entity/state/ArmorStandRenderState;ZZZ)Lnet/minecraft/client/renderer/rendertype/RenderType;",
             at = @At("HEAD"), cancellable = true)
-    private void cleanstands$submit(ArmorStandRenderState state, PoseStack poseStack,
-                                   SubmitNodeCollector submitNodeCollector,
-                                   CameraRenderState cameraRenderState,
-                                   CallbackInfo ci) {
-        if (CleanStandsConfig.getInstance().shouldHideState(state)) {
-            ci.cancel();
+    private void cleanstands$hideModel(ArmorStandRenderState state, boolean bodyVisible,
+                                       boolean translucent, boolean glowing,
+                                       CallbackInfoReturnable<RenderType> cir) {
+        if (CleanStandsConfig.getInstance().shouldHideModel(state)) {
+            cir.setReturnValue(null);
         }
     }
 

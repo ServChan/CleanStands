@@ -20,7 +20,8 @@ public abstract class EntityRendererMixin {
             at = @At("HEAD"), cancellable = true)
     private void cleanstands$shouldRender(Entity entity, Frustum frustum, double x, double y, double z,
                                           CallbackInfoReturnable<Boolean> cir) {
-        if (CleanStandsConfig.getInstance().shouldHideEntity(entity)) {
+        CleanStandsConfig config = CleanStandsConfig.getInstance();
+        if (config.shouldHideEntity(entity) || config.shouldCullItemFrame(entity, x, y, z)) {
             cir.setReturnValue(false);
         }
     }

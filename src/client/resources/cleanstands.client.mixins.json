@@ -5,6 +5,7 @@
   "client": [
     "EntityRendererMixin",
     "ArmorStandRendererMixin",
+    "ItemFrameRendererMixin",
     "LivingEntityRendererMixin"
   ],
   "injectors": {

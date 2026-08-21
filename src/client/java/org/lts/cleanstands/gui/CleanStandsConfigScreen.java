@@ -15,6 +15,8 @@ public class CleanStandsConfigScreen extends Screen {
     private static final int FIELD_HEIGHT = 20;
     private static final int TAB_QUICK = 0;
     private static final int TAB_ADVANCED = 1;
+    private static final int TAB_ITEM_FRAMES = 2;
+    private static final int[] ITEM_FRAME_DISTANCES = {16, 24, 32, 48, 64, 96, 0};
 
     private static final int PANEL_BG_COLOR = 0xF00D141F;
     private static final int PANEL_BORDER_COLOR = 0xFF2E435E;
@@ -44,7 +46,7 @@ public class CleanStandsConfigScreen extends Screen {
     protected void init() {
         int contentWidth = Math.min(520, this.width - 24);
         int left = (this.width - contentWidth) / 2;
-        int tabWidth = (contentWidth - 6) / 2;
+        int tabWidth = (contentWidth - 12) / 3;
 
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.tab.quick").append(activeTab == TAB_QUICK ? " *" : ""),
@@ -56,15 +58,22 @@ public class CleanStandsConfigScreen extends Screen {
                 btn -> switchTab(TAB_ADVANCED)
         ).bounds(left + tabWidth + 6, 32, tabWidth, FIELD_HEIGHT).build());
 
+        addRenderableWidget(Button.builder(
+                Component.translatable("cleanstands.tab.item_frames").append(activeTab == TAB_ITEM_FRAMES ? " *" : ""),
+                btn -> switchTab(TAB_ITEM_FRAMES)
+        ).bounds(left + (tabWidth + 6) * 2, 32, tabWidth, FIELD_HEIGHT).build());
+
         if (activeTab == TAB_QUICK) {
             initQuickTab(left, contentWidth);
-        } else {
+        } else if (activeTab == TAB_ADVANCED) {
             initAdvancedTab(left, contentWidth);
+        } else {
+            initItemFramesTab(left, contentWidth);
         }
 
         int buttonY = this.height - 30;
-        int bottomBtnWidth = 100;
         int spacing = 6;
+        int bottomBtnWidth = Math.min(150, Math.max(80, (this.width - 24 - spacing * 2) / 3));
         int totalBottomWidth = bottomBtnWidth * 3 + spacing * 2;
         int bottomStartX = (this.width - totalBottomWidth) / 2;
 
@@ -84,21 +93,27 @@ public class CleanStandsConfigScreen extends Screen {
         int btnX = left + 20;
 
         addRenderableWidget(Button.builder(
-                Component.translatable("cleanstands.option.enabled", statusBadge(workingConfig.hideArmorStands)),
+                Component.translatable("cleanstands.option.master", onOffBadge(workingConfig.enabled)),
                 btn -> {
-                    workingConfig.hideArmorStands = !workingConfig.hideArmorStands;
+                    workingConfig.enabled = !workingConfig.enabled;
                     reopen();
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
         y += 26;
         addRenderableWidget(Button.builder(
-                Component.translatable("cleanstands.option.marker_only",
-                        Component.translatable(workingConfig.markerOnly
-                                ? "cleanstands.option.marker_only.markers"
-                                : "cleanstands.option.marker_only.all")),
+                Component.translatable("cleanstands.option.armor_stand_mode", armorStandModeLabel()),
                 btn -> {
-                    workingConfig.markerOnly = !workingConfig.markerOnly;
+                    cycleArmorStandMode();
+                    reopen();
+                }
+        ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
+
+        y += 26;
+        addRenderableWidget(Button.builder(
+                Component.translatable("cleanstands.option.item_frames", onOffBadge(workingConfig.optimizeItemFrames)),
+                btn -> {
+                    workingConfig.optimizeItemFrames = !workingConfig.optimizeItemFrames;
                     reopen();
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
@@ -152,6 +167,52 @@ public class CleanStandsConfigScreen extends Screen {
                     reopen();
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
+
+        y += 26;
+        addRenderableWidget(Button.builder(
+                Component.translatable("cleanstands.option.marker_only",
+                        Component.translatable(workingConfig.markerOnly
+                                ? "cleanstands.option.marker_only.markers"
+                                : "cleanstands.option.marker_only.all")),
+                btn -> {
+                    workingConfig.markerOnly = !workingConfig.markerOnly;
+                    reopen();
+                }
+        ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
+    }
+
+    private void initItemFramesTab(int left, int width) {
+        int y = 62;
+        int buttonWidth = width - 40;
+        int btnX = left + 20;
+
+        addRenderableWidget(Button.builder(
+                Component.translatable("cleanstands.option.item_frames", onOffBadge(workingConfig.optimizeItemFrames)),
+                btn -> {
+                    workingConfig.optimizeItemFrames = !workingConfig.optimizeItemFrames;
+                    reopen();
+                }
+        ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
+
+        y += 26;
+        addRenderableWidget(Button.builder(
+                Component.translatable("cleanstands.option.hide_item_frame_models",
+                        onOffBadge(workingConfig.hideItemFrameModels)),
+                btn -> {
+                    workingConfig.hideItemFrameModels = !workingConfig.hideItemFrameModels;
+                    reopen();
+                }
+        ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
+
+        y += 26;
+        addRenderableWidget(Button.builder(
+                Component.translatable("cleanstands.option.item_frame_distance",
+                        itemFrameDistanceLabel(workingConfig.itemFrameRenderDistance)),
+                btn -> {
+                    workingConfig.itemFrameRenderDistance = nextItemFrameDistance(workingConfig.itemFrameRenderDistance);
+                    reopen();
+                }
+        ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
     }
 
     @Override
@@ -162,8 +223,12 @@ public class CleanStandsConfigScreen extends Screen {
         int contentWidth = Math.min(520, this.width - 24);
         int left = (this.width - contentWidth) / 2;
 
-        int infoY = (activeTab == TAB_QUICK ? 172 : 148);
-        int infoHeight = this.height - infoY - 38;
+        int infoY = switch (activeTab) {
+            case TAB_QUICK -> 198;
+            case TAB_ADVANCED -> 172;
+            default -> 146;
+        };
+        int infoHeight = Math.min(92, this.height - infoY - 38);
         if (infoHeight > 48) {
             drawEmbeddedPanel(graphics, left, infoY, contentWidth, infoHeight);
         }
@@ -208,6 +273,7 @@ public class CleanStandsConfigScreen extends Screen {
 
     private void resetDefaults() {
         CleanStandsConfig defaults = new CleanStandsConfig();
+        workingConfig.enabled = defaults.enabled;
         workingConfig.hideArmorStands = defaults.hideArmorStands;
         workingConfig.hideModels = defaults.hideModels;
         workingConfig.hideHeldItems = defaults.hideHeldItems;
@@ -215,6 +281,9 @@ public class CleanStandsConfigScreen extends Screen {
         workingConfig.markerOnly = defaults.markerOnly;
         workingConfig.showNotifications = defaults.showNotifications;
         workingConfig.playSounds = defaults.playSounds;
+        workingConfig.optimizeItemFrames = defaults.optimizeItemFrames;
+        workingConfig.hideItemFrameModels = defaults.hideItemFrameModels;
+        workingConfig.itemFrameRenderDistance = defaults.itemFrameRenderDistance;
         reopen();
     }
 
@@ -256,5 +325,49 @@ public class CleanStandsConfigScreen extends Screen {
     private static Component statusBadge(boolean hidden) {
         return Component.translatable(hidden ? "cleanstands.state.hidden" : "cleanstands.state.visible")
                 .withStyle(hidden ? ChatFormatting.RED : ChatFormatting.GREEN);
+    }
+
+    private Component armorStandModeLabel() {
+        if (!workingConfig.enabled || !workingConfig.hideArmorStands) {
+            return Component.translatable("cleanstands.mode.visible").withStyle(ChatFormatting.GREEN);
+        }
+        if (workingConfig.isNamesOnlyMode()) {
+            return Component.translatable("cleanstands.mode.names_only").withStyle(ChatFormatting.YELLOW);
+        }
+        if (workingConfig.hideModels && workingConfig.hideHeldItems && workingConfig.hideNameTags) {
+            return Component.translatable("cleanstands.mode.hidden").withStyle(ChatFormatting.RED);
+        }
+        return Component.translatable("cleanstands.mode.custom").withStyle(ChatFormatting.YELLOW);
+    }
+
+    private void cycleArmorStandMode() {
+        workingConfig.enabled = true;
+        workingConfig.markerOnly = false;
+
+        if (!workingConfig.hideArmorStands) {
+            workingConfig.hideArmorStands = true;
+            workingConfig.hideModels = true;
+            workingConfig.hideHeldItems = true;
+            workingConfig.hideNameTags = true;
+        } else if (workingConfig.hideModels && workingConfig.hideHeldItems && workingConfig.hideNameTags) {
+            workingConfig.hideNameTags = false;
+        } else {
+            workingConfig.hideArmorStands = false;
+        }
+    }
+
+    private static Component itemFrameDistanceLabel(int distance) {
+        return distance <= 0
+                ? Component.translatable("cleanstands.state.unlimited")
+                : Component.translatable("cleanstands.state.blocks", distance);
+    }
+
+    private static int nextItemFrameDistance(int current) {
+        for (int i = 0; i < ITEM_FRAME_DISTANCES.length; i++) {
+            if (ITEM_FRAME_DISTANCES[i] == current) {
+                return ITEM_FRAME_DISTANCES[(i + 1) % ITEM_FRAME_DISTANCES.length];
+            }
+        }
+        return 32;
     }
 }

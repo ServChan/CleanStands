@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.ItemFrame;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -29,6 +30,7 @@ public class CleanStandsConfig {
 
     private static volatile CleanStandsConfig INSTANCE;
 
+    public boolean enabled = true;
     public boolean hideArmorStands = true;
     public boolean hideModels = true;
     public boolean hideHeldItems = true;
@@ -36,12 +38,17 @@ public class CleanStandsConfig {
     public boolean markerOnly = false;
     public boolean showNotifications = true;
     public boolean playSounds = true;
+    public boolean optimizeItemFrames = true;
+    public boolean hideItemFrameModels = true;
+    /** Zero means vanilla/unlimited distance. */
+    public int itemFrameRenderDistance = 32;
 
     public CleanStandsConfig() {
     }
 
     public CleanStandsConfig(CleanStandsConfig other) {
         if (other != null) {
+            this.enabled = other.enabled;
             this.hideArmorStands = other.hideArmorStands;
             this.hideModels = other.hideModels;
             this.hideHeldItems = other.hideHeldItems;
@@ -49,6 +56,9 @@ public class CleanStandsConfig {
             this.markerOnly = other.markerOnly;
             this.showNotifications = other.showNotifications;
             this.playSounds = other.playSounds;
+            this.optimizeItemFrames = other.optimizeItemFrames;
+            this.hideItemFrameModels = other.hideItemFrameModels;
+            this.itemFrameRenderDistance = other.itemFrameRenderDistance;
         }
     }
 
@@ -74,27 +84,34 @@ public class CleanStandsConfig {
     }
 
     public boolean shouldHideEntity(Entity entity) {
-        if (!hideArmorStands || !(entity instanceof ArmorStand stand)) {
+        if (!enabled || !hideArmorStands || !(entity instanceof ArmorStand stand)) {
             return false;
         }
         if (markerOnly) {
             return (stand.isMarker() || stand.isInvisible()) && hideModels;
         }
-        return hideModels;
+        return hideModels && hideHeldItems && hideNameTags;
     }
 
     public boolean shouldHideState(ArmorStandRenderState state) {
-        if (!hideArmorStands || state == null) {
+        if (!enabled || !hideArmorStands || state == null) {
             return false;
         }
         if (markerOnly) {
-            return (state.isMarker || state.isInvisible) && hideModels;
+            return (state.isMarker || state.isInvisible) && hideModels && hideHeldItems && hideNameTags;
         }
-        return hideModels;
+        return hideModels && hideHeldItems && hideNameTags;
+    }
+
+    public boolean shouldHideModel(ArmorStandRenderState state) {
+        if (!enabled || !hideArmorStands || state == null || !hideModels) {
+            return false;
+        }
+        return !markerOnly || state.isMarker || state.isInvisible;
     }
 
     public boolean shouldHideLayers(LivingEntityRenderState state) {
-        if (!hideArmorStands || !(state instanceof ArmorStandRenderState asState)) {
+        if (!enabled || !hideArmorStands || !(state instanceof ArmorStandRenderState asState)) {
             return false;
         }
         if (markerOnly) {
@@ -102,11 +119,11 @@ public class CleanStandsConfig {
                 return false;
             }
         }
-        return hideHeldItems || hideModels;
+        return hideHeldItems;
     }
 
     public boolean shouldHideNameTags(EntityRenderState state) {
-        if (!hideArmorStands || !(state instanceof ArmorStandRenderState asState)) {
+        if (!enabled || !hideArmorStands || !(state instanceof ArmorStandRenderState asState)) {
             return false;
         }
         if (markerOnly) {
@@ -114,11 +131,11 @@ public class CleanStandsConfig {
                 return false;
             }
         }
-        return hideNameTags || hideModels;
+        return hideNameTags;
     }
 
     public boolean shouldHideName(Entity entity) {
-        if (!hideArmorStands || !(entity instanceof ArmorStand stand)) {
+        if (!enabled || !hideArmorStands || !(entity instanceof ArmorStand stand)) {
             return false;
         }
         if (markerOnly) {
@@ -126,7 +143,34 @@ public class CleanStandsConfig {
                 return false;
             }
         }
-        return hideNameTags || hideModels;
+        return hideNameTags;
+    }
+
+    public boolean isNamesOnlyMode() {
+        return enabled && hideArmorStands && hideModels && hideHeldItems && !hideNameTags && !markerOnly;
+    }
+
+    public boolean shouldHideItemFrameModel() {
+        return enabled && optimizeItemFrames && hideItemFrameModels;
+    }
+
+    public boolean shouldCullItemFrame(Entity entity, double cameraX, double cameraY, double cameraZ) {
+        if (!enabled || !optimizeItemFrames || itemFrameRenderDistance <= 0 || !(entity instanceof ItemFrame)) {
+            return false;
+        }
+
+        double dx = entity.getX() - cameraX;
+        double dy = entity.getY() - cameraY;
+        double dz = entity.getZ() - cameraZ;
+        double maxDistance = itemFrameRenderDistance;
+        return dx * dx + dy * dy + dz * dz > maxDistance * maxDistance;
+    }
+
+    public void normalize() {
+        itemFrameRenderDistance = switch (itemFrameRenderDistance) {
+            case 0, 16, 24, 32, 48, 64, 96 -> itemFrameRenderDistance;
+            default -> 32;
+        };
     }
 
     public static Path getConfigPath() {
@@ -148,6 +192,7 @@ public class CleanStandsConfig {
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             CleanStandsConfig loaded = GSON.fromJson(reader, CleanStandsConfig.class);
             if (loaded != null) {
+                loaded.normalize();
                 return loaded;
             }
         } catch (JsonSyntaxException | IOException e) {
@@ -157,6 +202,7 @@ public class CleanStandsConfig {
                 try (BufferedReader reader = Files.newBufferedReader(backupPath, StandardCharsets.UTF_8)) {
                     CleanStandsConfig backupLoaded = GSON.fromJson(reader, CleanStandsConfig.class);
                     if (backupLoaded != null) {
+                        backupLoaded.normalize();
                         LOGGER.info("Successfully recovered cleanstands configuration from backup");
                         save(backupLoaded);
                         return backupLoaded;
@@ -176,6 +222,7 @@ public class CleanStandsConfig {
         if (config == null) {
             return false;
         }
+        config.normalize();
         Path path = getConfigPath();
         Path tmpPath = path.resolveSibling("cleanstands.json.tmp");
         Path bakPath = getBackupConfigPath();
@@ -220,17 +267,22 @@ public class CleanStandsConfig {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         CleanStandsConfig that = (CleanStandsConfig) o;
-        return hideArmorStands == that.hideArmorStands &&
+        return enabled == that.enabled &&
+                hideArmorStands == that.hideArmorStands &&
                 hideModels == that.hideModels &&
                 hideHeldItems == that.hideHeldItems &&
                 hideNameTags == that.hideNameTags &&
                 markerOnly == that.markerOnly &&
                 showNotifications == that.showNotifications &&
-                playSounds == that.playSounds;
+                playSounds == that.playSounds &&
+                optimizeItemFrames == that.optimizeItemFrames &&
+                hideItemFrameModels == that.hideItemFrameModels &&
+                itemFrameRenderDistance == that.itemFrameRenderDistance;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(hideArmorStands, hideModels, hideHeldItems, hideNameTags, markerOnly, showNotifications, playSounds);
+        return Objects.hash(enabled, hideArmorStands, hideModels, hideHeldItems, hideNameTags, markerOnly,
+                showNotifications, playSounds, optimizeItemFrames, hideItemFrameModels, itemFrameRenderDistance);
     }
 }
