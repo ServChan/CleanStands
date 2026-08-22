@@ -96,6 +96,8 @@ public final class CleanStandsClient implements ClientModInitializer {
             while (configKey.consumeClick()) {
                 client.setScreenAndShow(new CleanStandsConfigScreen(MinecraftScreenAccess.getScreen(client)));
             }
+
+            ItemFrameBudgetManager.update(client);
         });
     }
 }

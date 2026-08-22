@@ -24,6 +24,8 @@ Created to provide maximum visual cleanliness and performance in crowded server 
   - Hides the wooden/glowing frame model while keeping its item or map visible and interactive.
   - Fully culls distant item frames before render-state extraction for a larger performance gain.
   - Configurable full-render distances: 16, 24, 32, 48, 64, 96 blocks, or Unlimited.
+  - Configurable nearest-frame budget: 64, 96, 128, 192, 256, 384, or Unlimited.
+  - Skips empty frames whose models are hidden and frames viewed from behind.
 - **Visual & Audio Feedback**:
   - Clean actionbar status notifications (`[CleanStands] Armor Stands: HIDDEN` / `VISIBLE`).
   - Subtle sound feedback when toggling via hotkey.
@@ -74,7 +76,7 @@ Atomic writes with automatic `.bak` backup recovery ensure settings are never co
 .\gradlew.bat clean build -Pminecraft_version=26.2
 ```
 
-Distributable JAR will be located in `build/libs/cleanstands-1.2.0.jar`.
+Distributable JAR will be located in `build/libs/cleanstands-1.3.0.jar`.
 
 ---
 

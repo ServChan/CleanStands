@@ -17,6 +17,7 @@ public class CleanStandsConfigScreen extends Screen {
     private static final int TAB_ADVANCED = 1;
     private static final int TAB_ITEM_FRAMES = 2;
     private static final int[] ITEM_FRAME_DISTANCES = {16, 24, 32, 48, 64, 96, 0};
+    private static final int[] ITEM_FRAME_BUDGETS = {64, 96, 128, 192, 256, 384, 0};
 
     private static final int PANEL_BG_COLOR = 0xF00D141F;
     private static final int PANEL_BORDER_COLOR = 0xFF2E435E;
@@ -213,12 +214,47 @@ public class CleanStandsConfigScreen extends Screen {
                     reopen();
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
+
+        y += 26;
+        addRenderableWidget(Button.builder(
+                Component.translatable("cleanstands.option.item_frame_budget",
+                        itemFrameBudgetLabel(workingConfig.itemFrameRenderBudget)),
+                btn -> {
+                    workingConfig.itemFrameRenderBudget = nextItemFrameBudget(workingConfig.itemFrameRenderBudget);
+                    reopen();
+                }
+        ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
+
+        y += 26;
+        addRenderableWidget(Button.builder(
+                Component.translatable("cleanstands.option.cull_empty_item_frames",
+                        onOffBadge(workingConfig.cullEmptyItemFrames)),
+                btn -> {
+                    workingConfig.cullEmptyItemFrames = !workingConfig.cullEmptyItemFrames;
+                    reopen();
+                }
+        ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
+
+        y += 26;
+        addRenderableWidget(Button.builder(
+                Component.translatable("cleanstands.option.cull_back_item_frames",
+                        onOffBadge(workingConfig.cullBackFacingItemFrames)),
+                btn -> {
+                    workingConfig.cullBackFacingItemFrames = !workingConfig.cullBackFacingItemFrames;
+                    reopen();
+                }
+        ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
-        graphics.fill(0, 0, this.width, this.height, 0xE010141C);
-        graphics.centeredText(this.font, this.title, this.width / 2, 12, 0xFFFFFFFF);
+        graphics.fill(0, 0, this.width, this.height, PANEL_BG_COLOR);
+
+        // Header Panel
+        graphics.fill(0, 0, this.width, 28, HEADER_BG_COLOR);
+        graphics.fill(0, 27, this.width, 28, PANEL_BORDER_COLOR);
+        int titleX = (this.width - this.font.width(this.title)) / 2;
+        graphics.text(this.font, this.title, titleX, 9, 0xFFFFFFFF, true);
 
         int contentWidth = Math.min(520, this.width - 24);
         int left = (this.width - contentWidth) / 2;
@@ -226,7 +262,7 @@ public class CleanStandsConfigScreen extends Screen {
         int infoY = switch (activeTab) {
             case TAB_QUICK -> 198;
             case TAB_ADVANCED -> 172;
-            default -> 146;
+            default -> 224;
         };
         int infoHeight = Math.min(92, this.height - infoY - 38);
         if (infoHeight > 48) {
@@ -283,7 +319,10 @@ public class CleanStandsConfigScreen extends Screen {
         workingConfig.playSounds = defaults.playSounds;
         workingConfig.optimizeItemFrames = defaults.optimizeItemFrames;
         workingConfig.hideItemFrameModels = defaults.hideItemFrameModels;
+        workingConfig.cullEmptyItemFrames = defaults.cullEmptyItemFrames;
+        workingConfig.cullBackFacingItemFrames = defaults.cullBackFacingItemFrames;
         workingConfig.itemFrameRenderDistance = defaults.itemFrameRenderDistance;
+        workingConfig.itemFrameRenderBudget = defaults.itemFrameRenderBudget;
         reopen();
     }
 
@@ -369,5 +408,20 @@ public class CleanStandsConfigScreen extends Screen {
             }
         }
         return 32;
+    }
+
+    private static Component itemFrameBudgetLabel(int budget) {
+        return budget <= 0
+                ? Component.translatable("cleanstands.state.unlimited")
+                : Component.translatable("cleanstands.state.frames", budget);
+    }
+
+    private static int nextItemFrameBudget(int current) {
+        for (int i = 0; i < ITEM_FRAME_BUDGETS.length; i++) {
+            if (ITEM_FRAME_BUDGETS[i] == current) {
+                return ITEM_FRAME_BUDGETS[(i + 1) % ITEM_FRAME_BUDGETS.length];
+            }
+        }
+        return 128;
     }
 }

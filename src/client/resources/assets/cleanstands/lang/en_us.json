@@ -24,12 +24,16 @@
   "cleanstands.option.item_frames": "Optimize Item Frames: %s",
   "cleanstands.option.hide_item_frame_models": "Hide Frame Models (keep items): %s",
   "cleanstands.option.item_frame_distance": "Full Item-Frame Render Distance: %s",
+  "cleanstands.option.item_frame_budget": "Nearest Item-Frame Budget: %s",
+  "cleanstands.option.cull_empty_item_frames": "Skip Empty Hidden Frames: %s",
+  "cleanstands.option.cull_back_item_frames": "Skip Frames Viewed From Behind: %s",
   "cleanstands.state.on": "ON",
   "cleanstands.state.off": "OFF",
   "cleanstands.state.hidden": "HIDDEN",
   "cleanstands.state.visible": "VISIBLE",
   "cleanstands.state.unlimited": "Unlimited",
   "cleanstands.state.blocks": "%s blocks",
+  "cleanstands.state.frames": "%s frames",
   "cleanstands.mode.visible": "VISIBLE",
   "cleanstands.mode.hidden": "FULLY HIDDEN",
   "cleanstands.mode.names_only": "NAMES ONLY",
@@ -44,5 +48,5 @@
   "cleanstands.toast.frames_optimized": "Item Frames: OPTIMIZED",
   "cleanstands.toast.frames_vanilla": "Item Frames: VANILLA",
   "cleanstands.info.panel_title": "Rendering Control",
-  "cleanstands.info.description": "CleanStands hides armor stands, can remove item-frame models while keeping their items visible, and fully culls distant frames before render-state extraction for better performance in crowded shops."
+  "cleanstands.info.description": "CleanStands hides armor stands and optimizes item-frame shops. It can keep items while removing frame models, then skip distant, empty, back-facing, and over-budget frames before render-state extraction."
 }

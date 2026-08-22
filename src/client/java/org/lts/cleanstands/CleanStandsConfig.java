@@ -7,6 +7,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.renderer.entity.state.ArmorStandRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
@@ -40,8 +41,12 @@ public class CleanStandsConfig {
     public boolean playSounds = true;
     public boolean optimizeItemFrames = true;
     public boolean hideItemFrameModels = true;
+    public boolean cullEmptyItemFrames = true;
+    public boolean cullBackFacingItemFrames = true;
     /** Zero means vanilla/unlimited distance. */
     public int itemFrameRenderDistance = 32;
+    /** Zero means no count limit. The nearest frames are kept when limited. */
+    public int itemFrameRenderBudget = 128;
 
     public CleanStandsConfig() {
     }
@@ -58,7 +63,10 @@ public class CleanStandsConfig {
             this.playSounds = other.playSounds;
             this.optimizeItemFrames = other.optimizeItemFrames;
             this.hideItemFrameModels = other.hideItemFrameModels;
+            this.cullEmptyItemFrames = other.cullEmptyItemFrames;
+            this.cullBackFacingItemFrames = other.cullBackFacingItemFrames;
             this.itemFrameRenderDistance = other.itemFrameRenderDistance;
+            this.itemFrameRenderBudget = other.itemFrameRenderBudget;
         }
     }
 
@@ -155,21 +163,58 @@ public class CleanStandsConfig {
     }
 
     public boolean shouldCullItemFrame(Entity entity, double cameraX, double cameraY, double cameraZ) {
-        if (!enabled || !optimizeItemFrames || itemFrameRenderDistance <= 0 || !(entity instanceof ItemFrame)) {
+        if (!enabled || !optimizeItemFrames || !(entity instanceof ItemFrame frame)) {
             return false;
         }
 
-        double dx = entity.getX() - cameraX;
-        double dy = entity.getY() - cameraY;
-        double dz = entity.getZ() - cameraZ;
-        double maxDistance = itemFrameRenderDistance;
-        return dx * dx + dy * dy + dz * dz > maxDistance * maxDistance;
+        if (shouldCullItemFrameBeforeBudget(frame, cameraX, cameraY, cameraZ)) {
+            return true;
+        }
+
+        return ItemFrameBudgetManager.shouldCull(frame);
+    }
+
+    public boolean shouldCullItemFrameBeforeBudget(ItemFrame frame, double cameraX, double cameraY, double cameraZ) {
+        if (!enabled || !optimizeItemFrames || frame == null) {
+            return false;
+        }
+        if (cullEmptyItemFrames && hideItemFrameModels && frame.getItem().isEmpty()) {
+            return true;
+        }
+
+        double dx = frame.getX() - cameraX;
+        double dy = frame.getY() - cameraY;
+        double dz = frame.getZ() - cameraZ;
+        if (itemFrameRenderDistance > 0) {
+            double maxDistance = itemFrameRenderDistance;
+            if (dx * dx + dy * dy + dz * dz > maxDistance * maxDistance) {
+                return true;
+            }
+        }
+
+        if (cullBackFacingItemFrames) {
+            return isCameraBehindItemFrame(frame.getDirection(), frame.getX(), frame.getY(), frame.getZ(),
+                    cameraX, cameraY, cameraZ);
+        }
+        return false;
+    }
+
+    static boolean isCameraBehindItemFrame(Direction facing, double frameX, double frameY, double frameZ,
+                                           double cameraX, double cameraY, double cameraZ) {
+        double cameraSide = (cameraX - frameX) * facing.getStepX()
+                + (cameraY - frameY) * facing.getStepY()
+                + (cameraZ - frameZ) * facing.getStepZ();
+        return cameraSide < -0.25;
     }
 
     public void normalize() {
         itemFrameRenderDistance = switch (itemFrameRenderDistance) {
             case 0, 16, 24, 32, 48, 64, 96 -> itemFrameRenderDistance;
             default -> 32;
+        };
+        itemFrameRenderBudget = switch (itemFrameRenderBudget) {
+            case 0, 64, 96, 128, 192, 256, 384 -> itemFrameRenderBudget;
+            default -> 128;
         };
     }
 
@@ -277,12 +322,16 @@ public class CleanStandsConfig {
                 playSounds == that.playSounds &&
                 optimizeItemFrames == that.optimizeItemFrames &&
                 hideItemFrameModels == that.hideItemFrameModels &&
-                itemFrameRenderDistance == that.itemFrameRenderDistance;
+                cullEmptyItemFrames == that.cullEmptyItemFrames &&
+                cullBackFacingItemFrames == that.cullBackFacingItemFrames &&
+                itemFrameRenderDistance == that.itemFrameRenderDistance &&
+                itemFrameRenderBudget == that.itemFrameRenderBudget;
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(enabled, hideArmorStands, hideModels, hideHeldItems, hideNameTags, markerOnly,
-                showNotifications, playSounds, optimizeItemFrames, hideItemFrameModels, itemFrameRenderDistance);
+                showNotifications, playSounds, optimizeItemFrames, hideItemFrameModels, cullEmptyItemFrames,
+                cullBackFacingItemFrames, itemFrameRenderDistance, itemFrameRenderBudget);
     }
 }

@@ -2,6 +2,7 @@ package org.lts.cleanstands;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -22,7 +23,10 @@ public class CleanStandsConfigTest {
         assertTrue(config.playSounds, "playSounds should be true by default");
         assertTrue(config.optimizeItemFrames, "item-frame optimization should be enabled by default");
         assertTrue(config.hideItemFrameModels, "item-frame models should be hidden by default");
+        assertTrue(config.cullEmptyItemFrames, "invisible empty frames should be culled by default");
+        assertTrue(config.cullBackFacingItemFrames, "back-facing frames should be culled by default");
         assertEquals(32, config.itemFrameRenderDistance, "distant item frames should be culled after 32 blocks");
+        assertEquals(128, config.itemFrameRenderBudget, "only the nearest 128 frames should render by default");
     }
 
     @Test
@@ -32,6 +36,7 @@ public class CleanStandsConfigTest {
         original.markerOnly = true;
         original.hideNameTags = false;
         original.itemFrameRenderDistance = 64;
+        original.itemFrameRenderBudget = 256;
 
         CleanStandsConfig copy = original.copy();
         assertEquals(original, copy);
@@ -57,6 +62,7 @@ public class CleanStandsConfigTest {
         assertTrue(parsed.markerOnly);
         assertFalse(parsed.hideNameTags);
         assertEquals(32, parsed.itemFrameRenderDistance);
+        assertEquals(128, parsed.itemFrameRenderBudget);
     }
 
     @Test
@@ -69,6 +75,14 @@ public class CleanStandsConfigTest {
         config.itemFrameRenderDistance = 0;
         config.normalize();
         assertEquals(0, config.itemFrameRenderDistance, "zero should keep vanilla unlimited distance");
+
+        config.itemFrameRenderBudget = -1;
+        config.normalize();
+        assertEquals(128, config.itemFrameRenderBudget);
+
+        config.itemFrameRenderBudget = 0;
+        config.normalize();
+        assertEquals(0, config.itemFrameRenderBudget, "zero should disable the nearest-frame budget");
     }
 
     @Test
@@ -81,7 +95,10 @@ public class CleanStandsConfigTest {
         assertTrue(parsed.enabled);
         assertTrue(parsed.optimizeItemFrames);
         assertTrue(parsed.hideItemFrameModels);
+        assertTrue(parsed.cullEmptyItemFrames);
+        assertTrue(parsed.cullBackFacingItemFrames);
         assertEquals(32, parsed.itemFrameRenderDistance);
+        assertEquals(128, parsed.itemFrameRenderBudget);
     }
 
     @Test
@@ -97,5 +114,13 @@ public class CleanStandsConfigTest {
 
         config.hideNameTags = true;
         assertFalse(config.isNamesOnlyMode());
+    }
+
+    @Test
+    public void testItemFrameBackFaceDetection() {
+        assertFalse(CleanStandsConfig.isCameraBehindItemFrame(Direction.SOUTH, 0, 0, 0, 0, 0, 2));
+        assertTrue(CleanStandsConfig.isCameraBehindItemFrame(Direction.SOUTH, 0, 0, 0, 0, 0, -2));
+        assertFalse(CleanStandsConfig.isCameraBehindItemFrame(Direction.NORTH, 0, 0, 0, 0, 0, -2));
+        assertTrue(CleanStandsConfig.isCameraBehindItemFrame(Direction.UP, 0, 0, 0, 0, -2, 0));
     }
 }

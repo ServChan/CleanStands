@@ -24,12 +24,16 @@
   "cleanstands.option.item_frames": "Optimizar marcos: %s",
   "cleanstands.option.hide_item_frame_models": "Ocultar marcos (conservar objetos): %s",
   "cleanstands.option.item_frame_distance": "Distancia completa de marcos: %s",
+  "cleanstands.option.item_frame_budget": "Límite de marcos cercanos: %s",
+  "cleanstands.option.cull_empty_item_frames": "Omitir marcos vacíos ocultos: %s",
+  "cleanstands.option.cull_back_item_frames": "Omitir marcos vistos por detrás: %s",
   "cleanstands.state.on": "SÍ",
   "cleanstands.state.off": "NO",
   "cleanstands.state.hidden": "OCULTOS",
   "cleanstands.state.visible": "VISIBLES",
   "cleanstands.state.unlimited": "Sin límite",
   "cleanstands.state.blocks": "%s bloques",
+  "cleanstands.state.frames": "%s marcos",
   "cleanstands.mode.visible": "VISIBLES",
   "cleanstands.mode.hidden": "TOTALMENTE OCULTOS",
   "cleanstands.mode.names_only": "SOLO NOMBRES",
@@ -44,5 +48,5 @@
   "cleanstands.toast.frames_optimized": "Marcos: OPTIMIZADOS",
   "cleanstands.toast.frames_vanilla": "Marcos: RENDERIZADO NORMAL",
   "cleanstands.info.panel_title": "Control de renderizado",
-  "cleanstands.info.description": "CleanStands oculta soportes, puede quitar el modelo del marco conservando el objeto y descarta marcos lejanos antes de preparar su renderizado para mejorar el rendimiento en tiendas concurridas."
+  "cleanstands.info.description": "CleanStands oculta soportes y optimiza tiendas con marcos. Conserva los objetos sin el marco y omite marcos lejanos, vacíos, traseros o fuera del límite antes de preparar el renderizado."
 }

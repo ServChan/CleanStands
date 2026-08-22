@@ -24,12 +24,16 @@
   "cleanstands.option.item_frames": "Оптимизировать рамки: %s",
   "cleanstands.option.hide_item_frame_models": "Скрывать рамки (оставить предметы): %s",
   "cleanstands.option.item_frame_distance": "Дальность полной отрисовки рамок: %s",
+  "cleanstands.option.item_frame_budget": "Лимит ближайших рамок: %s",
+  "cleanstands.option.cull_empty_item_frames": "Пропускать пустые скрытые рамки: %s",
+  "cleanstands.option.cull_back_item_frames": "Пропускать рамки с обратной стороны: %s",
   "cleanstands.state.on": "ВКЛ",
   "cleanstands.state.off": "ВЫКЛ",
   "cleanstands.state.hidden": "СКРЫТЫ",
   "cleanstands.state.visible": "ВИДИМЫ",
   "cleanstands.state.unlimited": "Без ограничений",
   "cleanstands.state.blocks": "%s блоков",
+  "cleanstands.state.frames": "%s рамок",
   "cleanstands.mode.visible": "ВИДИМЫ",
   "cleanstands.mode.hidden": "ПОЛНОСТЬЮ СКРЫТЫ",
   "cleanstands.mode.names_only": "ТОЛЬКО ИМЕНА",
@@ -44,5 +48,5 @@
   "cleanstands.toast.frames_optimized": "Рамки: ОПТИМИЗИРОВАНЫ",
   "cleanstands.toast.frames_vanilla": "Рамки: ВАНИЛЬНЫЙ РЕНДЕР",
   "cleanstands.info.panel_title": "Управление отрисовкой",
-  "cleanstands.info.description": "CleanStands скрывает стойки для брони, может убрать модель рамки без скрытия предмета и полностью отсекать дальние рамки до подготовки отрисовки, повышая FPS в переполненных магазинах."
+  "cleanstands.info.description": "CleanStands скрывает стойки и оптимизирует магазины с рамками. Предметы можно оставить без модели рамки, а дальние, пустые, обратные и превышающие лимит рамки отсекаются до подготовки отрисовки."
 }
