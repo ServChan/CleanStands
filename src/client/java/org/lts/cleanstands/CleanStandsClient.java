@@ -28,7 +28,7 @@ public final class CleanStandsClient implements ClientModInitializer {
 
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.cleanstands.toggle",
-                GLFW.GLFW_KEY_H,
+                GLFW.GLFW_KEY_UNKNOWN,
                 category
         ));
 
