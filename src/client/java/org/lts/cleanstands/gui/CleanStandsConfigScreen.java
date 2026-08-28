@@ -361,11 +361,6 @@ public class CleanStandsConfigScreen extends Screen {
                 .withStyle(value ? ChatFormatting.GREEN : ChatFormatting.RED);
     }
 
-    private static Component statusBadge(boolean hidden) {
-        return Component.translatable(hidden ? "cleanstands.state.hidden" : "cleanstands.state.visible")
-                .withStyle(hidden ? ChatFormatting.RED : ChatFormatting.GREEN);
-    }
-
     private Component armorStandModeLabel() {
         if (!workingConfig.enabled || !workingConfig.hideArmorStands) {
             return Component.translatable("cleanstands.mode.visible").withStyle(ChatFormatting.GREEN);

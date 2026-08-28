@@ -22,11 +22,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Objects;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class CleanStandsConfig {
-    private static final Logger LOGGER = Logger.getLogger("CleanStands");
+    private static final Logger LOGGER = LoggerFactory.getLogger("CleanStands");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static volatile CleanStandsConfig INSTANCE;
@@ -91,24 +92,29 @@ public class CleanStandsConfig {
         return new CleanStandsConfig(this);
     }
 
+    /**
+     * Whole-entity pre-extraction cull. Only returns {@code true} when every visible part of the
+     * armor stand is being hidden, so it stays consistent with the granular render hooks
+     * ({@link #shouldHideModel}, {@link #shouldHideLayers}, {@link #shouldHideNameTags}); otherwise a
+     * partial toggle (e.g. names-only) would be silently swallowed by the early cull.
+     */
     public boolean shouldHideEntity(Entity entity) {
         if (!enabled || !hideArmorStands || !(entity instanceof ArmorStand stand)) {
             return false;
         }
-        if (markerOnly) {
-            return (stand.isMarker() || stand.isInvisible()) && hideModels;
-        }
-        return hideModels && hideHeldItems && hideNameTags;
+        return fullyHidesStand(stand.isMarker(), stand.isInvisible());
     }
 
-    public boolean shouldHideState(ArmorStandRenderState state) {
-        if (!enabled || !hideArmorStands || state == null) {
+    /**
+     * Whether the current settings leave nothing of an armor stand rendered, given the stand's
+     * marker/invisible flags. Split out so the whole-entity cull decision can be unit tested
+     * without a live {@code ArmorStand} instance.
+     */
+    boolean fullyHidesStand(boolean isMarker, boolean isInvisible) {
+        if (!hideModels || !hideHeldItems || !hideNameTags) {
             return false;
         }
-        if (markerOnly) {
-            return (state.isMarker || state.isInvisible) && hideModels && hideHeldItems && hideNameTags;
-        }
-        return hideModels && hideHeldItems && hideNameTags;
+        return !markerOnly || isMarker || isInvisible;
     }
 
     public boolean shouldHideModel(ArmorStandRenderState state) {
@@ -164,6 +170,13 @@ public class CleanStandsConfig {
 
     public boolean shouldCullItemFrame(Entity entity, double cameraX, double cameraY, double cameraZ) {
         if (!enabled || !optimizeItemFrames || !(entity instanceof ItemFrame frame)) {
+            return false;
+        }
+
+        // Never hide the frame the player is currently looking at, so it stays visible while
+        // being interacted with (placing/rotating an item, reading a map) regardless of the
+        // distance, back-face, empty and budget rules below.
+        if (ItemFrameBudgetManager.isInteractionTarget(frame)) {
             return false;
         }
 
@@ -241,7 +254,7 @@ public class CleanStandsConfig {
                 return loaded;
             }
         } catch (JsonSyntaxException | IOException e) {
-            LOGGER.log(Level.WARNING, "Failed to load cleanstands.json, attempting backup recovery", e);
+            LOGGER.warn("Failed to load cleanstands.json, attempting backup recovery", e);
             Path backupPath = getBackupConfigPath();
             if (Files.exists(backupPath)) {
                 try (BufferedReader reader = Files.newBufferedReader(backupPath, StandardCharsets.UTF_8)) {
@@ -253,7 +266,7 @@ public class CleanStandsConfig {
                         return backupLoaded;
                     }
                 } catch (Exception backupException) {
-                    LOGGER.log(Level.SEVERE, "Failed to load backup configuration", backupException);
+                    LOGGER.error("Failed to load backup configuration", backupException);
                 }
             }
         }
@@ -298,7 +311,7 @@ public class CleanStandsConfig {
             setInstance(config);
             return true;
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Failed to save cleanstands configuration", e);
+            LOGGER.error("Failed to save cleanstands configuration", e);
             try {
                 Files.deleteIfExists(tmpPath);
             } catch (IOException ignored) {

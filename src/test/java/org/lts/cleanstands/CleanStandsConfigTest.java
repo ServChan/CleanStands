@@ -117,6 +117,28 @@ public class CleanStandsConfigTest {
     }
 
     @Test
+    public void testFullEntityCullMatchesGranularToggles() {
+        CleanStandsConfig config = new CleanStandsConfig();
+
+        // Default "hide everything" state culls the whole entity.
+        assertTrue(config.fullyHidesStand(false, false));
+
+        // Names-only mode must NOT trigger the whole-entity cull, or the name would vanish too.
+        config.hideNameTags = false;
+        assertFalse(config.fullyHidesStand(false, false));
+
+        // Marker-only mode: still requires every sub-toggle on, and only for marker/invisible stands.
+        config.hideNameTags = true;
+        config.markerOnly = true;
+        assertFalse(config.fullyHidesStand(false, false), "decorative stands stay visible in marker-only mode");
+        assertTrue(config.fullyHidesStand(true, false), "marker stands are fully culled");
+        assertTrue(config.fullyHidesStand(false, true), "invisible stands are fully culled");
+
+        config.hideHeldItems = false;
+        assertFalse(config.fullyHidesStand(true, true), "a partial toggle disables the whole-entity cull");
+    }
+
+    @Test
     public void testItemFrameBackFaceDetection() {
         assertFalse(CleanStandsConfig.isCameraBehindItemFrame(Direction.SOUTH, 0, 0, 0, 0, 0, 2));
         assertTrue(CleanStandsConfig.isCameraBehindItemFrame(Direction.SOUTH, 0, 0, 0, 0, 0, -2));

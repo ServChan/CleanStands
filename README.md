@@ -8,7 +8,7 @@ Created to provide maximum visual cleanliness and performance in crowded server 
 
 ## Features
 
-- **Configurable Armor-Stand Hotkey (`H` by default)**: Instantly toggle armor stands and their holograms. Rebind it under Options -> Controls -> Key Binds -> CleanStands.
+- **Configurable Armor-Stand Hotkey (unbound by default)**: Instantly toggle armor stands and their holograms. Bind it under Options -> Controls -> Key Binds -> CleanStands.
 - **Separate Item-Frame Hotkey (unbound by default)**: Toggle item-frame optimizations without changing armor-stand settings.
 - **Full Visual Hiding**:
   - Hides armor stand models (body, arms, head, base plate).
@@ -40,9 +40,11 @@ Created to provide maximum visual cleanliness and performance in crowded server 
 
 | Key | Action | Configurable |
 |---|---|---|
-| `H` | Toggle armor stands and holograms | Yes (Options -> Controls -> Key Binds -> CleanStands) |
+| `Unbound` | Toggle armor stands and holograms | Yes (Options -> Controls -> Key Binds -> CleanStands) |
 | `Unbound` | Toggle item-frame optimizations | Yes (Options -> Controls -> Key Binds -> CleanStands) |
 | `Unbound` | Open CleanStands Settings GUI | Yes (Options -> Controls -> Key Binds -> CleanStands) |
+
+All keys are unbound by default to avoid clashing with other mods; bind the ones you want in the Controls menu.
 
 ---
 

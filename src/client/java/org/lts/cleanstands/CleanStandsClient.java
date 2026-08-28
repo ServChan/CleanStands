@@ -20,7 +20,8 @@ public final class CleanStandsClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        CleanStandsConfig.load();
+        // Parse the config once up front and publish it as the shared instance.
+        CleanStandsConfig.getInstance();
 
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath(MOD_ID, "general")
@@ -50,6 +51,13 @@ public final class CleanStandsClient implements ClientModInitializer {
                 config.hideArmorStands = !config.hideArmorStands;
                 if (config.hideArmorStands) {
                     config.enabled = true;
+                    // If every sub-toggle was left off, the hotkey would report HIDDEN while
+                    // changing nothing on screen. Restore a sensible "hide everything" state.
+                    if (!config.hideModels && !config.hideHeldItems && !config.hideNameTags) {
+                        config.hideModels = true;
+                        config.hideHeldItems = true;
+                        config.hideNameTags = true;
+                    }
                 }
                 CleanStandsConfig.save(config);
 
