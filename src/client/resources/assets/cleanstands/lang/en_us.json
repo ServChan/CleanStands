@@ -10,6 +10,7 @@
   "cleanstands.tab.quick": "Quick Access",
   "cleanstands.tab.advanced": "Advanced Options",
   "cleanstands.tab.item_frames": "Item Frames",
+  "cleanstands.tab.signs": "Signs",
   "cleanstands.option.master": "CleanStands Optimizations: %s",
   "cleanstands.option.enabled": "Hide Armor Stands: %s",
   "cleanstands.option.armor_stand_mode": "Armor Stands: %s",
@@ -19,6 +20,7 @@
   "cleanstands.option.marker_only": "Target: %s",
   "cleanstands.option.marker_only.all": "All Armor Stands",
   "cleanstands.option.marker_only.markers": "Markers / Invisible Only",
+  "cleanstands.option.optimize_holograms": "Optimize Holograms (no visual change): %s",
   "cleanstands.option.notifications": "Actionbar Notifications: %s",
   "cleanstands.option.sounds": "Toggle Sound Feedback: %s",
   "cleanstands.option.item_frames": "Optimize Item Frames: %s",
@@ -27,6 +29,8 @@
   "cleanstands.option.item_frame_budget": "Nearest Item-Frame Budget: %s",
   "cleanstands.option.cull_empty_item_frames": "Skip Empty Hidden Frames: %s",
   "cleanstands.option.cull_back_item_frames": "Skip Frames Viewed From Behind: %s",
+  "cleanstands.option.optimize_signs": "Optimize Sign Text (no visual change): %s",
+  "cleanstands.option.sign_text_distance": "Sign Text Render Distance: %s",
   "cleanstands.state.on": "ON",
   "cleanstands.state.off": "OFF",
   "cleanstands.state.hidden": "HIDDEN",
@@ -48,5 +52,5 @@
   "cleanstands.toast.frames_optimized": "Item Frames: OPTIMIZED",
   "cleanstands.toast.frames_vanilla": "Item Frames: VANILLA",
   "cleanstands.info.panel_title": "Rendering Control",
-  "cleanstands.info.description": "CleanStands hides armor stands and optimizes item-frame shops. It can keep items while removing frame models, then skip distant, empty, back-facing, and over-budget frames before render-state extraction."
+  "cleanstands.info.description": "CleanStands hides armor stands and optimizes item-frame and sign shops. It caches hologram text, skips invisible stands that draw nothing, skips sign text on the side facing away and blank sign lines, and skips distant, empty, wall-hidden and over-budget frames before render-state extraction."
 }

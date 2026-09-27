@@ -3,6 +3,7 @@ package org.lts.cleanstands.gui;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
@@ -13,11 +14,21 @@ import org.lts.cleanstands.CleanStandsConfig;
 
 public class CleanStandsConfigScreen extends Screen {
     private static final int FIELD_HEIGHT = 20;
+    private static final int CONTENT_TOP = 62;
+    private static final int MAX_ROW_STEP = 26;
+    private static final int MIN_ROW_STEP = FIELD_HEIGHT + 1;
+    private static final int QUICK_ROWS = 5;
+    private static final int ADVANCED_ROWS = 5;
+    private static final int ITEM_FRAME_ROWS = 6;
+    private static final int SIGN_ROWS = 2;
+    private static final int TAB_COUNT = 4;
     private static final int TAB_QUICK = 0;
     private static final int TAB_ADVANCED = 1;
     private static final int TAB_ITEM_FRAMES = 2;
+    private static final int TAB_SIGNS = 3;
     private static final int[] ITEM_FRAME_DISTANCES = {16, 24, 32, 48, 64, 96, 0};
     private static final int[] ITEM_FRAME_BUDGETS = {64, 96, 128, 192, 256, 384, 0};
+    private static final int[] SIGN_TEXT_DISTANCES = {0, 16, 24, 32, 48};
 
     private static final int PANEL_BG_COLOR = 0xF00D141F;
     private static final int PANEL_BORDER_COLOR = 0xFF2E435E;
@@ -28,7 +39,9 @@ public class CleanStandsConfigScreen extends Screen {
 
     private final Screen parent;
     private final CleanStandsConfig workingConfig;
+    private final ItemStack panelIcon = new ItemStack(Items.ARMOR_STAND);
     private int activeTab = TAB_QUICK;
+    private int rowStep = MAX_ROW_STEP;
 
     public CleanStandsConfigScreen(Screen parent) {
         super(Component.translatable("cleanstands.screen.title"));
@@ -36,40 +49,25 @@ public class CleanStandsConfigScreen extends Screen {
         this.workingConfig = CleanStandsConfig.getInstance().copy();
     }
 
-    private CleanStandsConfigScreen(Screen parent, CleanStandsConfig config, int activeTab) {
-        super(Component.translatable("cleanstands.screen.title"));
-        this.parent = parent;
-        this.workingConfig = config;
-        this.activeTab = activeTab;
-    }
-
     @Override
     protected void init() {
         int contentWidth = Math.min(520, this.width - 24);
         int left = (this.width - contentWidth) / 2;
-        int tabWidth = (contentWidth - 12) / 3;
+        int tabWidth = (contentWidth - 6 * (TAB_COUNT - 1)) / TAB_COUNT;
+        int available = this.height - 36 - CONTENT_TOP - FIELD_HEIGHT;
+        int rows = activeRows();
+        rowStep = Math.max(MIN_ROW_STEP, Math.min(MAX_ROW_STEP, rows > 1 ? available / (rows - 1) : MAX_ROW_STEP));
 
-        addRenderableWidget(Button.builder(
-                Component.translatable("cleanstands.tab.quick").append(activeTab == TAB_QUICK ? " *" : ""),
-                btn -> switchTab(TAB_QUICK)
-        ).bounds(left, 32, tabWidth, FIELD_HEIGHT).build());
+        addTabButton("cleanstands.tab.quick", TAB_QUICK, left, tabWidth);
+        addTabButton("cleanstands.tab.advanced", TAB_ADVANCED, left, tabWidth);
+        addTabButton("cleanstands.tab.item_frames", TAB_ITEM_FRAMES, left, tabWidth);
+        addTabButton("cleanstands.tab.signs", TAB_SIGNS, left, tabWidth);
 
-        addRenderableWidget(Button.builder(
-                Component.translatable("cleanstands.tab.advanced").append(activeTab == TAB_ADVANCED ? " *" : ""),
-                btn -> switchTab(TAB_ADVANCED)
-        ).bounds(left + tabWidth + 6, 32, tabWidth, FIELD_HEIGHT).build());
-
-        addRenderableWidget(Button.builder(
-                Component.translatable("cleanstands.tab.item_frames").append(activeTab == TAB_ITEM_FRAMES ? " *" : ""),
-                btn -> switchTab(TAB_ITEM_FRAMES)
-        ).bounds(left + (tabWidth + 6) * 2, 32, tabWidth, FIELD_HEIGHT).build());
-
-        if (activeTab == TAB_QUICK) {
-            initQuickTab(left, contentWidth);
-        } else if (activeTab == TAB_ADVANCED) {
-            initAdvancedTab(left, contentWidth);
-        } else {
-            initItemFramesTab(left, contentWidth);
+        switch (activeTab) {
+            case TAB_QUICK -> initQuickTab(left, contentWidth);
+            case TAB_ADVANCED -> initAdvancedTab(left, contentWidth);
+            case TAB_ITEM_FRAMES -> initItemFramesTab(left, contentWidth);
+            default -> initSignsTab(left, contentWidth);
         }
 
         int buttonY = this.height - 30;
@@ -88,8 +86,40 @@ public class CleanStandsConfigScreen extends Screen {
                 btn -> closeScreen()).bounds(bottomStartX + (bottomBtnWidth + spacing) * 2, buttonY, bottomBtnWidth, FIELD_HEIGHT).build());
     }
 
+    private void addTabButton(String key, int tab, int left, int tabWidth) {
+        addRenderableWidget(Button.builder(
+                Component.translatable(key).append(activeTab == tab ? " *" : ""),
+                btn -> switchTab(tab)
+        ).bounds(left + (tabWidth + 6) * tab, 32, tabWidth, FIELD_HEIGHT).build());
+    }
+
+    private void initSignsTab(int left, int width) {
+        int y = CONTENT_TOP;
+        int buttonWidth = width - 40;
+        int btnX = left + 20;
+
+        addRenderableWidget(Button.builder(
+                Component.translatable("cleanstands.option.optimize_signs", onOffBadge(workingConfig.optimizeSigns)),
+                btn -> {
+                    workingConfig.optimizeSigns = !workingConfig.optimizeSigns;
+                    reopen();
+                }
+        ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
+
+        y += rowStep;
+        addRenderableWidget(Button.builder(
+                Component.translatable("cleanstands.option.sign_text_distance",
+                        distanceLabel(workingConfig.signTextRenderDistance)),
+                btn -> {
+                    workingConfig.signTextRenderDistance = nextInCycle(SIGN_TEXT_DISTANCES,
+                            workingConfig.signTextRenderDistance, 0);
+                    reopen();
+                }
+        ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
+    }
+
     private void initQuickTab(int left, int width) {
-        int y = 62;
+        int y = CONTENT_TOP;
         int buttonWidth = width - 40;
         int btnX = left + 20;
 
@@ -101,7 +131,7 @@ public class CleanStandsConfigScreen extends Screen {
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
-        y += 26;
+        y += rowStep;
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.option.armor_stand_mode", armorStandModeLabel()),
                 btn -> {
@@ -110,7 +140,7 @@ public class CleanStandsConfigScreen extends Screen {
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
-        y += 26;
+        y += rowStep;
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.option.item_frames", onOffBadge(workingConfig.optimizeItemFrames)),
                 btn -> {
@@ -119,7 +149,7 @@ public class CleanStandsConfigScreen extends Screen {
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
-        y += 26;
+        y += rowStep;
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.option.notifications", onOffBadge(workingConfig.showNotifications)),
                 btn -> {
@@ -128,7 +158,7 @@ public class CleanStandsConfigScreen extends Screen {
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
-        y += 26;
+        y += rowStep;
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.option.sounds", onOffBadge(workingConfig.playSounds)),
                 btn -> {
@@ -139,7 +169,7 @@ public class CleanStandsConfigScreen extends Screen {
     }
 
     private void initAdvancedTab(int left, int width) {
-        int y = 62;
+        int y = CONTENT_TOP;
         int buttonWidth = width - 40;
         int btnX = left + 20;
 
@@ -151,7 +181,7 @@ public class CleanStandsConfigScreen extends Screen {
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
-        y += 26;
+        y += rowStep;
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.option.hide_held_items", onOffBadge(workingConfig.hideHeldItems)),
                 btn -> {
@@ -160,7 +190,7 @@ public class CleanStandsConfigScreen extends Screen {
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
-        y += 26;
+        y += rowStep;
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.option.hide_nametags", onOffBadge(workingConfig.hideNameTags)),
                 btn -> {
@@ -169,7 +199,7 @@ public class CleanStandsConfigScreen extends Screen {
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
-        y += 26;
+        y += rowStep;
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.option.marker_only",
                         Component.translatable(workingConfig.markerOnly
@@ -180,10 +210,20 @@ public class CleanStandsConfigScreen extends Screen {
                     reopen();
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
+
+        y += rowStep;
+        addRenderableWidget(Button.builder(
+                Component.translatable("cleanstands.option.optimize_holograms",
+                        onOffBadge(workingConfig.optimizeHolograms)),
+                btn -> {
+                    workingConfig.optimizeHolograms = !workingConfig.optimizeHolograms;
+                    reopen();
+                }
+        ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
     }
 
     private void initItemFramesTab(int left, int width) {
-        int y = 62;
+        int y = CONTENT_TOP;
         int buttonWidth = width - 40;
         int btnX = left + 20;
 
@@ -195,7 +235,7 @@ public class CleanStandsConfigScreen extends Screen {
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
-        y += 26;
+        y += rowStep;
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.option.hide_item_frame_models",
                         onOffBadge(workingConfig.hideItemFrameModels)),
@@ -205,27 +245,27 @@ public class CleanStandsConfigScreen extends Screen {
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
-        y += 26;
+        y += rowStep;
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.option.item_frame_distance",
-                        itemFrameDistanceLabel(workingConfig.itemFrameRenderDistance)),
+                        distanceLabel(workingConfig.itemFrameRenderDistance)),
                 btn -> {
-                    workingConfig.itemFrameRenderDistance = nextItemFrameDistance(workingConfig.itemFrameRenderDistance);
+                    workingConfig.itemFrameRenderDistance = nextInCycle(ITEM_FRAME_DISTANCES, workingConfig.itemFrameRenderDistance, 32);
                     reopen();
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
-        y += 26;
+        y += rowStep;
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.option.item_frame_budget",
                         itemFrameBudgetLabel(workingConfig.itemFrameRenderBudget)),
                 btn -> {
-                    workingConfig.itemFrameRenderBudget = nextItemFrameBudget(workingConfig.itemFrameRenderBudget);
+                    workingConfig.itemFrameRenderBudget = nextInCycle(ITEM_FRAME_BUDGETS, workingConfig.itemFrameRenderBudget, 128);
                     reopen();
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
-        y += 26;
+        y += rowStep;
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.option.cull_empty_item_frames",
                         onOffBadge(workingConfig.cullEmptyItemFrames)),
@@ -235,7 +275,7 @@ public class CleanStandsConfigScreen extends Screen {
                 }
         ).bounds(btnX, y, buttonWidth, FIELD_HEIGHT).build());
 
-        y += 26;
+        y += rowStep;
         addRenderableWidget(Button.builder(
                 Component.translatable("cleanstands.option.cull_back_item_frames",
                         onOffBadge(workingConfig.cullBackFacingItemFrames)),
@@ -250,7 +290,6 @@ public class CleanStandsConfigScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickDelta) {
         graphics.fill(0, 0, this.width, this.height, PANEL_BG_COLOR);
 
-        // Header Panel
         graphics.fill(0, 0, this.width, 28, HEADER_BG_COLOR);
         graphics.fill(0, 27, this.width, 28, PANEL_BORDER_COLOR);
         int titleX = (this.width - this.font.width(this.title)) / 2;
@@ -259,11 +298,7 @@ public class CleanStandsConfigScreen extends Screen {
         int contentWidth = Math.min(520, this.width - 24);
         int left = (this.width - contentWidth) / 2;
 
-        int infoY = switch (activeTab) {
-            case TAB_QUICK -> 198;
-            case TAB_ADVANCED -> 172;
-            default -> 224;
-        };
+        int infoY = CONTENT_TOP + (activeRows() - 1) * rowStep + FIELD_HEIGHT + 12;
         int infoHeight = Math.min(92, this.height - infoY - 38);
         if (infoHeight > 48) {
             drawEmbeddedPanel(graphics, left, infoY, contentWidth, infoHeight);
@@ -291,7 +326,7 @@ public class CleanStandsConfigScreen extends Screen {
         graphics.fill(slotX, slotY, slotX + 1, slotY + 18, PANEL_BORDER_COLOR);
         graphics.fill(slotX + 17, slotY, slotX + 18, slotY + 18, PANEL_BORDER_COLOR);
 
-        graphics.fakeItem(new ItemStack(Items.ARMOR_STAND), slotX + 1, slotY + 1);
+        graphics.fakeItem(panelIcon, slotX + 1, slotY + 1);
 
         graphics.text(this.font, Component.translatable("cleanstands.info.panel_title"),
                 slotX + 24, y + 7, TEXT_COLOR_MAIN, true);
@@ -315,6 +350,7 @@ public class CleanStandsConfigScreen extends Screen {
         workingConfig.hideHeldItems = defaults.hideHeldItems;
         workingConfig.hideNameTags = defaults.hideNameTags;
         workingConfig.markerOnly = defaults.markerOnly;
+        workingConfig.optimizeHolograms = defaults.optimizeHolograms;
         workingConfig.showNotifications = defaults.showNotifications;
         workingConfig.playSounds = defaults.playSounds;
         workingConfig.optimizeItemFrames = defaults.optimizeItemFrames;
@@ -323,6 +359,8 @@ public class CleanStandsConfigScreen extends Screen {
         workingConfig.cullBackFacingItemFrames = defaults.cullBackFacingItemFrames;
         workingConfig.itemFrameRenderDistance = defaults.itemFrameRenderDistance;
         workingConfig.itemFrameRenderBudget = defaults.itemFrameRenderBudget;
+        workingConfig.optimizeSigns = defaults.optimizeSigns;
+        workingConfig.signTextRenderDistance = defaults.signTextRenderDistance;
         reopen();
     }
 
@@ -331,9 +369,22 @@ public class CleanStandsConfigScreen extends Screen {
         closeScreen();
     }
 
+    private int activeRows() {
+        return switch (activeTab) {
+            case TAB_QUICK -> QUICK_ROWS;
+            case TAB_ADVANCED -> ADVANCED_ROWS;
+            case TAB_ITEM_FRAMES -> ITEM_FRAME_ROWS;
+            default -> SIGN_ROWS;
+        };
+    }
+
     private void reopen() {
-        if (this.minecraft != null) {
-            this.minecraft.setScreenAndShow(new CleanStandsConfigScreen(parent, workingConfig, activeTab));
+        GuiEventListener focused = getFocused();
+        int focusedIndex = focused != null ? children().indexOf(focused) : -1;
+        rebuildWidgets();
+        boolean keyboard = this.minecraft != null && this.minecraft.getLastInputType().isKeyboard();
+        if (keyboard && focusedIndex >= 0 && focusedIndex < children().size()) {
+            setInitialFocus(children().get(focusedIndex));
         }
     }
 
@@ -344,16 +395,20 @@ public class CleanStandsConfigScreen extends Screen {
     }
 
     @Override
+    public void onClose() {
+        closeScreen();
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
-            closeScreen();
+        if (super.keyPressed(event)) {
             return true;
         }
         if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
             saveAndClose();
             return true;
         }
-        return super.keyPressed(event);
+        return false;
     }
 
     private static Component onOffBadge(boolean value) {
@@ -390,19 +445,10 @@ public class CleanStandsConfigScreen extends Screen {
         }
     }
 
-    private static Component itemFrameDistanceLabel(int distance) {
+    private static Component distanceLabel(int distance) {
         return distance <= 0
                 ? Component.translatable("cleanstands.state.unlimited")
                 : Component.translatable("cleanstands.state.blocks", distance);
-    }
-
-    private static int nextItemFrameDistance(int current) {
-        for (int i = 0; i < ITEM_FRAME_DISTANCES.length; i++) {
-            if (ITEM_FRAME_DISTANCES[i] == current) {
-                return ITEM_FRAME_DISTANCES[(i + 1) % ITEM_FRAME_DISTANCES.length];
-            }
-        }
-        return 32;
     }
 
     private static Component itemFrameBudgetLabel(int budget) {
@@ -411,12 +457,12 @@ public class CleanStandsConfigScreen extends Screen {
                 : Component.translatable("cleanstands.state.frames", budget);
     }
 
-    private static int nextItemFrameBudget(int current) {
-        for (int i = 0; i < ITEM_FRAME_BUDGETS.length; i++) {
-            if (ITEM_FRAME_BUDGETS[i] == current) {
-                return ITEM_FRAME_BUDGETS[(i + 1) % ITEM_FRAME_BUDGETS.length];
+    private static int nextInCycle(int[] values, int current, int fallback) {
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == current) {
+                return values[(i + 1) % values.length];
             }
         }
-        return 128;
+        return fallback;
     }
 }

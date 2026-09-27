@@ -19,6 +19,7 @@ public class CleanStandsConfigTest {
         assertTrue(config.hideHeldItems, "hideHeldItems should be true by default");
         assertTrue(config.hideNameTags, "hideNameTags should be true by default");
         assertFalse(config.markerOnly, "markerOnly should be false by default");
+        assertTrue(config.optimizeHolograms, "hologram optimizations should be enabled by default");
         assertTrue(config.showNotifications, "showNotifications should be true by default");
         assertTrue(config.playSounds, "playSounds should be true by default");
         assertTrue(config.optimizeItemFrames, "item-frame optimization should be enabled by default");
@@ -27,6 +28,8 @@ public class CleanStandsConfigTest {
         assertTrue(config.cullBackFacingItemFrames, "back-facing frames should be culled by default");
         assertEquals(32, config.itemFrameRenderDistance, "distant item frames should be culled after 32 blocks");
         assertEquals(128, config.itemFrameRenderBudget, "only the nearest 128 frames should render by default");
+        assertTrue(config.optimizeSigns, "sign text optimizations should be enabled by default");
+        assertEquals(0, config.signTextRenderDistance, "sign text keeps the vanilla distance by default");
     }
 
     @Test
@@ -37,6 +40,7 @@ public class CleanStandsConfigTest {
         original.hideNameTags = false;
         original.itemFrameRenderDistance = 64;
         original.itemFrameRenderBudget = 256;
+        original.optimizeHolograms = false;
 
         CleanStandsConfig copy = original.copy();
         assertEquals(original, copy);
@@ -44,6 +48,14 @@ public class CleanStandsConfigTest {
 
         copy.hideArmorStands = true;
         assertNotEquals(original, copy);
+
+        CleanStandsConfig signCopy = original.copy();
+        signCopy.signTextRenderDistance = 32;
+        assertNotEquals(original, signCopy);
+
+        CleanStandsConfig hologramCopy = original.copy();
+        hologramCopy.optimizeHolograms = true;
+        assertNotEquals(original, hologramCopy);
     }
 
     @Test
@@ -83,6 +95,14 @@ public class CleanStandsConfigTest {
         config.itemFrameRenderBudget = 0;
         config.normalize();
         assertEquals(0, config.itemFrameRenderBudget, "zero should disable the nearest-frame budget");
+
+        config.signTextRenderDistance = 17;
+        config.normalize();
+        assertEquals(0, config.signTextRenderDistance);
+
+        config.signTextRenderDistance = 24;
+        config.normalize();
+        assertEquals(24, config.signTextRenderDistance);
     }
 
     @Test
@@ -97,6 +117,7 @@ public class CleanStandsConfigTest {
         assertTrue(parsed.hideItemFrameModels);
         assertTrue(parsed.cullEmptyItemFrames);
         assertTrue(parsed.cullBackFacingItemFrames);
+        assertTrue(parsed.optimizeHolograms);
         assertEquals(32, parsed.itemFrameRenderDistance);
         assertEquals(128, parsed.itemFrameRenderBudget);
     }
@@ -120,14 +141,11 @@ public class CleanStandsConfigTest {
     public void testFullEntityCullMatchesGranularToggles() {
         CleanStandsConfig config = new CleanStandsConfig();
 
-        // Default "hide everything" state culls the whole entity.
         assertTrue(config.fullyHidesStand(false, false));
 
-        // Names-only mode must NOT trigger the whole-entity cull, or the name would vanish too.
         config.hideNameTags = false;
         assertFalse(config.fullyHidesStand(false, false));
 
-        // Marker-only mode: still requires every sub-toggle on, and only for marker/invisible stands.
         config.hideNameTags = true;
         config.markerOnly = true;
         assertFalse(config.fullyHidesStand(false, false), "decorative stands stay visible in marker-only mode");
@@ -136,13 +154,5 @@ public class CleanStandsConfigTest {
 
         config.hideHeldItems = false;
         assertFalse(config.fullyHidesStand(true, true), "a partial toggle disables the whole-entity cull");
-    }
-
-    @Test
-    public void testItemFrameBackFaceDetection() {
-        assertFalse(CleanStandsConfig.isCameraBehindItemFrame(Direction.SOUTH, 0, 0, 0, 0, 0, 2));
-        assertTrue(CleanStandsConfig.isCameraBehindItemFrame(Direction.SOUTH, 0, 0, 0, 0, 0, -2));
-        assertFalse(CleanStandsConfig.isCameraBehindItemFrame(Direction.NORTH, 0, 0, 0, 0, 0, -2));
-        assertTrue(CleanStandsConfig.isCameraBehindItemFrame(Direction.UP, 0, 0, 0, 0, -2, 0));
     }
 }

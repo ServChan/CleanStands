@@ -6,8 +6,10 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import org.lts.cleanstands.CleanStandsConfig;
+import org.lts.cleanstands.NameTagCache;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,8 +23,18 @@ public abstract class EntityRendererMixin {
     private void cleanstands$shouldRender(Entity entity, Frustum frustum, double x, double y, double z,
                                           CallbackInfoReturnable<Boolean> cir) {
         CleanStandsConfig config = CleanStandsConfig.getInstance();
-        if (config.shouldHideEntity(entity) || config.shouldCullItemFrame(entity, x, y, z)) {
+        if (config.shouldHideEntity(entity)
+                || config.shouldSkipEmptyStand(entity)
+                || config.shouldCullItemFrame(entity, x, y, z)) {
             cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "getNameTag(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/network/chat/Component;",
+            at = @At("HEAD"), cancellable = true)
+    private void cleanstands$getNameTag(Entity entity, CallbackInfoReturnable<Component> cir) {
+        if (entity instanceof NameTagCache cache && CleanStandsConfig.getInstance().shouldCacheNameTags()) {
+            cir.setReturnValue(cache.cleanstands$cachedDisplayName());
         }
     }
 
@@ -34,14 +46,6 @@ public abstract class EntityRendererMixin {
                                                CallbackInfo ci) {
         if (CleanStandsConfig.getInstance().shouldHideNameTags(state)) {
             ci.cancel();
-        }
-    }
-
-    @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/Entity;D)Z",
-            at = @At("HEAD"), cancellable = true)
-    private void cleanstands$shouldShowName(Entity entity, double distance, CallbackInfoReturnable<Boolean> cir) {
-        if (CleanStandsConfig.getInstance().shouldHideName(entity)) {
-            cir.setReturnValue(false);
         }
     }
 }

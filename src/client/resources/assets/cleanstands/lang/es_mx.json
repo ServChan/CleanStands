@@ -10,6 +10,7 @@
   "cleanstands.tab.quick": "Acceso rápido",
   "cleanstands.tab.advanced": "Opciones avanzadas",
   "cleanstands.tab.item_frames": "Marcos",
+  "cleanstands.tab.signs": "Carteles",
   "cleanstands.option.master": "Optimizaciones de CleanStands: %s",
   "cleanstands.option.enabled": "Ocultar soportes de armadura: %s",
   "cleanstands.option.armor_stand_mode": "Soportes de armadura: %s",
@@ -19,6 +20,7 @@
   "cleanstands.option.marker_only": "Objetivo: %s",
   "cleanstands.option.marker_only.all": "Todos los soportes",
   "cleanstands.option.marker_only.markers": "Solo marcadores / invisibles",
+  "cleanstands.option.optimize_holograms": "Optimizar hologramas (sin cambios visuales): %s",
   "cleanstands.option.notifications": "Notificaciones en barra de acción: %s",
   "cleanstands.option.sounds": "Efecto de sonido al alternar: %s",
   "cleanstands.option.item_frames": "Optimizar marcos: %s",
@@ -27,6 +29,8 @@
   "cleanstands.option.item_frame_budget": "Límite de marcos cercanos: %s",
   "cleanstands.option.cull_empty_item_frames": "Omitir marcos vacíos ocultos: %s",
   "cleanstands.option.cull_back_item_frames": "Omitir marcos vistos por detrás: %s",
+  "cleanstands.option.optimize_signs": "Optimizar texto de carteles (sin cambios visuales): %s",
+  "cleanstands.option.sign_text_distance": "Distancia de texto de carteles: %s",
   "cleanstands.state.on": "SÍ",
   "cleanstands.state.off": "NO",
   "cleanstands.state.hidden": "OCULTOS",
@@ -48,5 +52,5 @@
   "cleanstands.toast.frames_optimized": "Marcos: OPTIMIZADOS",
   "cleanstands.toast.frames_vanilla": "Marcos: RENDERIZADO NORMAL",
   "cleanstands.info.panel_title": "Control de renderizado",
-  "cleanstands.info.description": "CleanStands oculta soportes y optimiza tiendas con marcos. Conserva los objetos sin el marco y omite marcos lejanos, vacíos, traseros o fuera del límite antes de preparar el renderizado."
+  "cleanstands.info.description": "CleanStands oculta soportes y optimiza tiendas con marcos y carteles. Guarda en caché el texto de los hologramas, omite soportes invisibles que no dibujan nada, no dibuja el texto del lado oculto de los carteles ni sus líneas vacías, y descarta marcos lejanos, vacíos, tapados por la pared o fuera del límite antes de preparar el renderizado."
 }

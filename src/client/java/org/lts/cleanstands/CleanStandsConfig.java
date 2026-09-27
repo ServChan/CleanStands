@@ -2,15 +2,26 @@ package org.lts.cleanstands;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonSyntaxException;
+import com.google.gson.JsonParseException;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.blockentity.state.SignRenderState;
 import net.minecraft.client.renderer.entity.state.ArmorStandRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.SignBlock;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -22,6 +33,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,16 +54,20 @@ public class CleanStandsConfig {
     public boolean hideHeldItems = true;
     public boolean hideNameTags = true;
     public boolean markerOnly = false;
+    public boolean optimizeHolograms = true;
     public boolean showNotifications = true;
     public boolean playSounds = true;
     public boolean optimizeItemFrames = true;
     public boolean hideItemFrameModels = true;
     public boolean cullEmptyItemFrames = true;
     public boolean cullBackFacingItemFrames = true;
-    /** Zero means vanilla/unlimited distance. */
+    public boolean optimizeSigns = true;
+
     public int itemFrameRenderDistance = 32;
-    /** Zero means no count limit. The nearest frames are kept when limited. */
+
     public int itemFrameRenderBudget = 128;
+
+    public int signTextRenderDistance = 0;
 
     public CleanStandsConfig() {
     }
@@ -60,6 +80,7 @@ public class CleanStandsConfig {
             this.hideHeldItems = other.hideHeldItems;
             this.hideNameTags = other.hideNameTags;
             this.markerOnly = other.markerOnly;
+            this.optimizeHolograms = other.optimizeHolograms;
             this.showNotifications = other.showNotifications;
             this.playSounds = other.playSounds;
             this.optimizeItemFrames = other.optimizeItemFrames;
@@ -68,18 +89,23 @@ public class CleanStandsConfig {
             this.cullBackFacingItemFrames = other.cullBackFacingItemFrames;
             this.itemFrameRenderDistance = other.itemFrameRenderDistance;
             this.itemFrameRenderBudget = other.itemFrameRenderBudget;
+            this.optimizeSigns = other.optimizeSigns;
+            this.signTextRenderDistance = other.signTextRenderDistance;
         }
     }
 
     public static CleanStandsConfig getInstance() {
-        if (INSTANCE == null) {
+        CleanStandsConfig current = INSTANCE;
+        if (current == null) {
             synchronized (CleanStandsConfig.class) {
-                if (INSTANCE == null) {
-                    INSTANCE = load();
+                current = INSTANCE;
+                if (current == null) {
+                    current = load();
+                    INSTANCE = current;
                 }
             }
         }
-        return INSTANCE;
+        return current;
     }
 
     public static void setInstance(CleanStandsConfig config) {
@@ -92,12 +118,10 @@ public class CleanStandsConfig {
         return new CleanStandsConfig(this);
     }
 
-    /**
-     * Whole-entity pre-extraction cull. Only returns {@code true} when every visible part of the
-     * armor stand is being hidden, so it stays consistent with the granular render hooks
-     * ({@link #shouldHideModel}, {@link #shouldHideLayers}, {@link #shouldHideNameTags}); otherwise a
-     * partial toggle (e.g. names-only) would be silently swallowed by the early cull.
-     */
+    private boolean targetsStand(boolean isMarker, boolean isInvisible) {
+        return !markerOnly || isMarker || isInvisible;
+    }
+
     public boolean shouldHideEntity(Entity entity) {
         if (!enabled || !hideArmorStands || !(entity instanceof ArmorStand stand)) {
             return false;
@@ -105,59 +129,96 @@ public class CleanStandsConfig {
         return fullyHidesStand(stand.isMarker(), stand.isInvisible());
     }
 
-    /**
-     * Whether the current settings leave nothing of an armor stand rendered, given the stand's
-     * marker/invisible flags. Split out so the whole-entity cull decision can be unit tested
-     * without a live {@code ArmorStand} instance.
-     */
     boolean fullyHidesStand(boolean isMarker, boolean isInvisible) {
         if (!hideModels || !hideHeldItems || !hideNameTags) {
             return false;
         }
-        return !markerOnly || isMarker || isInvisible;
+        return targetsStand(isMarker, isInvisible);
+    }
+
+    public boolean shouldSkipEmptyStand(Entity entity) {
+        if (!enabled || !optimizeHolograms || !(entity instanceof ArmorStand stand)) {
+            return false;
+        }
+        boolean targeted = hideArmorStands && targetsStand(stand.isMarker(), stand.isInvisible());
+        boolean hidesName = targeted && hideNameTags;
+        boolean hidesLayers = targeted && hideHeldItems;
+        boolean hidesModel = targeted && hideModels;
+
+        if (stand.displayFireAnimation()) {
+            return false;
+        }
+        if (!hidesName && stand.isCustomNameVisible()) {
+            return false;
+        }
+        if (!hidesLayers && hasEquipment(stand)) {
+            return false;
+        }
+        if (hidesModel) {
+            return true;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        Player player = minecraft.player;
+        if (player == null || !stand.isInvisibleTo(player)) {
+            return false;
+        }
+        return !minecraft.shouldEntityAppearGlowing(stand);
+    }
+
+    private static boolean hasEquipment(ArmorStand stand) {
+        for (EquipmentSlot slot : Slots.ALL) {
+            if (!stand.getItemBySlot(slot).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean shouldHideModel(ArmorStandRenderState state) {
         if (!enabled || !hideArmorStands || state == null || !hideModels) {
             return false;
         }
-        return !markerOnly || state.isMarker || state.isInvisible;
+        return targetsStand(state.isMarker, state.isInvisible);
     }
 
     public boolean shouldHideLayers(LivingEntityRenderState state) {
-        if (!enabled || !hideArmorStands || !(state instanceof ArmorStandRenderState asState)) {
+        if (!enabled || !hideArmorStands || !hideHeldItems || !(state instanceof ArmorStandRenderState asState)) {
             return false;
         }
-        if (markerOnly) {
-            if (!asState.isMarker && !asState.isInvisible) {
-                return false;
-            }
-        }
-        return hideHeldItems;
+        return targetsStand(asState.isMarker, asState.isInvisible);
+    }
+
+    public boolean shouldSkipEmptyLayers(LivingEntityRenderState state) {
+        return enabled && optimizeHolograms && state instanceof ArmorStandRenderState asState && hasNoEquipment(asState);
+    }
+
+    private static boolean hasNoEquipment(ArmorStandRenderState state) {
+        return state.headEquipment.isEmpty()
+                && state.chestEquipment.isEmpty()
+                && state.legsEquipment.isEmpty()
+                && state.feetEquipment.isEmpty()
+                && state.rightHandItemState.isEmpty()
+                && state.leftHandItemState.isEmpty()
+                && state.headItem.isEmpty()
+                && state.wornHeadType == null;
     }
 
     public boolean shouldHideNameTags(EntityRenderState state) {
-        if (!enabled || !hideArmorStands || !(state instanceof ArmorStandRenderState asState)) {
+        if (!enabled || !hideArmorStands || !hideNameTags || !(state instanceof ArmorStandRenderState asState)) {
             return false;
         }
-        if (markerOnly) {
-            if (!asState.isMarker && !asState.isInvisible) {
-                return false;
-            }
-        }
-        return hideNameTags;
+        return targetsStand(asState.isMarker, asState.isInvisible);
     }
 
     public boolean shouldHideName(Entity entity) {
-        if (!enabled || !hideArmorStands || !(entity instanceof ArmorStand stand)) {
+        if (!enabled || !hideArmorStands || !hideNameTags || !(entity instanceof ArmorStand stand)) {
             return false;
         }
-        if (markerOnly) {
-            if (!stand.isMarker() && !stand.isInvisible()) {
-                return false;
-            }
-        }
-        return hideNameTags;
+        return targetsStand(stand.isMarker(), stand.isInvisible());
+    }
+
+    public boolean shouldCacheNameTags() {
+        return enabled && optimizeHolograms;
     }
 
     public boolean isNamesOnlyMode() {
@@ -173,9 +234,7 @@ public class CleanStandsConfig {
             return false;
         }
 
-        // Never hide the frame the player is currently looking at, so it stays visible while
-        // being interacted with (placing/rotating an item, reading a map) regardless of the
-        // distance, back-face, empty and budget rules below.
+        ItemFrameBudgetManager.observeCamera(cameraX, cameraY, cameraZ);
         if (ItemFrameBudgetManager.isInteractionTarget(frame)) {
             return false;
         }
@@ -195,29 +254,69 @@ public class CleanStandsConfig {
             return true;
         }
 
-        double dx = frame.getX() - cameraX;
-        double dy = frame.getY() - cameraY;
-        double dz = frame.getZ() - cameraZ;
         if (itemFrameRenderDistance > 0) {
+            double dx = frame.getX() - cameraX;
+            double dy = frame.getY() - cameraY;
+            double dz = frame.getZ() - cameraZ;
             double maxDistance = itemFrameRenderDistance;
             if (dx * dx + dy * dy + dz * dz > maxDistance * maxDistance) {
                 return true;
             }
         }
 
-        if (cullBackFacingItemFrames) {
-            return isCameraBehindItemFrame(frame.getDirection(), frame.getX(), frame.getY(), frame.getZ(),
-                    cameraX, cameraY, cameraZ);
-        }
-        return false;
+        return cullBackFacingItemFrames
+                && ItemFrameBudgetManager.isOcclusionCullingAllowed()
+                && isHiddenBehindWall(frame, cameraX, cameraY, cameraZ);
     }
 
-    static boolean isCameraBehindItemFrame(Direction facing, double frameX, double frameY, double frameZ,
-                                           double cameraX, double cameraY, double cameraZ) {
-        double cameraSide = (cameraX - frameX) * facing.getStepX()
-                + (cameraY - frameY) * facing.getStepY()
-                + (cameraZ - frameZ) * facing.getStepZ();
-        return cameraSide < -0.25;
+    private static boolean isHiddenBehindWall(ItemFrame frame, double cameraX, double cameraY, double cameraZ) {
+        Direction facing = frame.getDirection();
+        BlockPos pos = frame.getPos();
+        int supportX = pos.getX() - facing.getStepX();
+        int supportY = pos.getY() - facing.getStepY();
+        int supportZ = pos.getZ() - facing.getStepZ();
+        return FrameOcclusion.isHiddenBehindSupport(facing, supportX, supportY, supportZ,
+                cameraX, cameraY, cameraZ, LevelOpaqueCells.of(frame.level()));
+    }
+
+    public void cullSignText(SignBlockEntity sign, SignRenderState state, Vec3 camera) {
+        if (!enabled || state == null || camera == null || (state.frontText == null && state.backText == null)) {
+            return;
+        }
+        BlockPos pos = sign.getBlockPos();
+        if (signTextRenderDistance > 0) {
+            double dx = pos.getX() + 0.5 - camera.x;
+            double dy = pos.getY() + 0.5 - camera.y;
+            double dz = pos.getZ() + 0.5 - camera.z;
+            if (dx * dx + dy * dy + dz * dz > (double) signTextRenderDistance * signTextRenderDistance) {
+                state.frontText = null;
+                state.backText = null;
+                return;
+            }
+        }
+        if (!optimizeSigns) {
+            return;
+        }
+        BlockState blockState = sign.getBlockState();
+        if (!(blockState.getBlock() instanceof SignBlock signBlock)) {
+            return;
+        }
+        Vec3 center = signBlock.getSignHitboxCenterPosition(blockState);
+        float yRotation = signBlock.getYRotationDegrees(blockState);
+        double normalX = SignTextCulling.frontNormalX(yRotation);
+        double normalZ = SignTextCulling.frontNormalZ(yRotation);
+        double centerX = pos.getX() + center.x;
+        double centerY = pos.getY() + center.y;
+        double centerZ = pos.getZ() + center.z;
+        if (SignTextCulling.isSideTurnedAway(normalX, normalZ, centerX, centerY, centerZ, camera.x, camera.y, camera.z)) {
+            state.frontText = null;
+        } else if (SignTextCulling.isSideTurnedAway(-normalX, -normalZ, centerX, centerY, centerZ, camera.x, camera.y, camera.z)) {
+            state.backText = null;
+        }
+    }
+
+    public boolean shouldSkipSignLine(FormattedCharSequence line) {
+        return enabled && optimizeSigns && SignTextCulling.isBlankLine(line);
     }
 
     public void normalize() {
@@ -229,6 +328,10 @@ public class CleanStandsConfig {
             case 0, 64, 96, 128, 192, 256, 384 -> itemFrameRenderBudget;
             default -> 128;
         };
+        signTextRenderDistance = switch (signTextRenderDistance) {
+            case 0, 16, 24, 32, 48 -> signTextRenderDistance;
+            default -> 0;
+        };
     }
 
     public static Path getConfigPath() {
@@ -239,48 +342,71 @@ public class CleanStandsConfig {
         return FabricLoader.getInstance().getConfigDir().resolve("cleanstands.json.bak");
     }
 
+    private static Path getCorruptConfigPath() {
+        return FabricLoader.getInstance().getConfigDir().resolve("cleanstands.json.corrupt");
+    }
+
     public static CleanStandsConfig load() {
         Path path = getConfigPath();
         if (!Files.exists(path)) {
             CleanStandsConfig fresh = new CleanStandsConfig();
-            save(fresh);
+            writeToDisk(fresh);
             return fresh;
         }
 
-        try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            CleanStandsConfig loaded = GSON.fromJson(reader, CleanStandsConfig.class);
-            if (loaded != null) {
-                loaded.normalize();
-                return loaded;
-            }
-        } catch (JsonSyntaxException | IOException e) {
-            LOGGER.warn("Failed to load cleanstands.json, attempting backup recovery", e);
-            Path backupPath = getBackupConfigPath();
-            if (Files.exists(backupPath)) {
-                try (BufferedReader reader = Files.newBufferedReader(backupPath, StandardCharsets.UTF_8)) {
-                    CleanStandsConfig backupLoaded = GSON.fromJson(reader, CleanStandsConfig.class);
-                    if (backupLoaded != null) {
-                        backupLoaded.normalize();
-                        LOGGER.info("Successfully recovered cleanstands configuration from backup");
-                        save(backupLoaded);
-                        return backupLoaded;
-                    }
-                } catch (Exception backupException) {
-                    LOGGER.error("Failed to load backup configuration", backupException);
-                }
+        CleanStandsConfig loaded = read(path);
+        if (loaded != null) {
+            return loaded;
+        }
+
+        LOGGER.warn("Failed to load cleanstands.json, attempting backup recovery");
+        quarantine(path);
+        Path backupPath = getBackupConfigPath();
+        if (Files.exists(backupPath)) {
+            CleanStandsConfig recovered = read(backupPath);
+            if (recovered != null) {
+                LOGGER.info("Recovered cleanstands configuration from backup");
+                writeToDisk(recovered);
+                return recovered;
             }
         }
 
         CleanStandsConfig fallback = new CleanStandsConfig();
-        save(fallback);
+        writeToDisk(fallback);
         return fallback;
     }
 
-    public static boolean save(CleanStandsConfig config) {
+    private static CleanStandsConfig read(Path path) {
+        try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+            CleanStandsConfig parsed = GSON.fromJson(reader, CleanStandsConfig.class);
+            if (parsed != null) {
+                parsed.normalize();
+            }
+            return parsed;
+        } catch (JsonParseException | IOException e) {
+            LOGGER.warn("Could not read {}", path.getFileName(), e);
+            return null;
+        }
+    }
+
+    private static void quarantine(Path path) {
+        try {
+            Files.move(path, getCorruptConfigPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            LOGGER.warn("Could not move the unreadable cleanstands.json aside", e);
+        }
+    }
+
+    public static void save(CleanStandsConfig config) {
         if (config == null) {
-            return false;
+            return;
         }
         config.normalize();
+        setInstance(config);
+        AsyncWriter.submit(config.copy());
+    }
+
+    private static boolean writeToDisk(CleanStandsConfig config) {
         Path path = getConfigPath();
         Path tmpPath = path.resolveSibling("cleanstands.json.tmp");
         Path bakPath = getBackupConfigPath();
@@ -298,7 +424,8 @@ public class CleanStandsConfig {
             if (Files.exists(path)) {
                 try {
                     Files.copy(path, bakPath, StandardCopyOption.REPLACE_EXISTING);
-                } catch (IOException ignored) {
+                } catch (IOException e) {
+                    LOGGER.warn("Could not refresh cleanstands.json.bak", e);
                 }
             }
 
@@ -307,8 +434,6 @@ public class CleanStandsConfig {
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING);
             }
-
-            setInstance(config);
             return true;
         } catch (IOException e) {
             LOGGER.error("Failed to save cleanstands configuration", e);
@@ -317,6 +442,74 @@ public class CleanStandsConfig {
             } catch (IOException ignored) {
             }
             return false;
+        }
+    }
+
+    private static final class Slots {
+        private static final EquipmentSlot[] ALL = EquipmentSlot.values();
+
+        private Slots() {
+        }
+    }
+
+    private static final class AsyncWriter {
+        private static final AtomicReference<CleanStandsConfig> PENDING = new AtomicReference<>();
+        private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "CleanStands config writer");
+            thread.setDaemon(true);
+            return thread;
+        });
+
+        static {
+            Runtime.getRuntime().addShutdownHook(new Thread(AsyncWriter::flush, "CleanStands config flush"));
+        }
+
+        private AsyncWriter() {
+        }
+
+        static void submit(CleanStandsConfig snapshot) {
+            PENDING.set(snapshot);
+            try {
+                EXECUTOR.execute(AsyncWriter::drain);
+            } catch (RejectedExecutionException e) {
+                drain();
+            }
+        }
+
+        private static void drain() {
+            CleanStandsConfig next = PENDING.getAndSet(null);
+            if (next != null) {
+                writeToDisk(next);
+            }
+        }
+
+        private static void flush() {
+            EXECUTOR.shutdown();
+            try {
+                if (!EXECUTOR.awaitTermination(2, TimeUnit.SECONDS)) {
+                    LOGGER.warn("Timed out while flushing cleanstands.json");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            drain();
+        }
+    }
+
+    private static final class LevelOpaqueCells implements FrameOcclusion.OpaqueCells {
+        private static final LevelOpaqueCells SHARED = new LevelOpaqueCells();
+
+        private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        private Level level;
+
+        static LevelOpaqueCells of(Level level) {
+            SHARED.level = level;
+            return SHARED;
+        }
+
+        @Override
+        public boolean isOpaque(int x, int y, int z) {
+            return level.getBlockState(cursor.set(x, y, z)).isSolidRender();
         }
     }
 
@@ -331,6 +524,7 @@ public class CleanStandsConfig {
                 hideHeldItems == that.hideHeldItems &&
                 hideNameTags == that.hideNameTags &&
                 markerOnly == that.markerOnly &&
+                optimizeHolograms == that.optimizeHolograms &&
                 showNotifications == that.showNotifications &&
                 playSounds == that.playSounds &&
                 optimizeItemFrames == that.optimizeItemFrames &&
@@ -338,13 +532,16 @@ public class CleanStandsConfig {
                 cullEmptyItemFrames == that.cullEmptyItemFrames &&
                 cullBackFacingItemFrames == that.cullBackFacingItemFrames &&
                 itemFrameRenderDistance == that.itemFrameRenderDistance &&
-                itemFrameRenderBudget == that.itemFrameRenderBudget;
+                itemFrameRenderBudget == that.itemFrameRenderBudget &&
+                optimizeSigns == that.optimizeSigns &&
+                signTextRenderDistance == that.signTextRenderDistance;
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(enabled, hideArmorStands, hideModels, hideHeldItems, hideNameTags, markerOnly,
-                showNotifications, playSounds, optimizeItemFrames, hideItemFrameModels, cullEmptyItemFrames,
-                cullBackFacingItemFrames, itemFrameRenderDistance, itemFrameRenderBudget);
+                optimizeHolograms, showNotifications, playSounds, optimizeItemFrames, hideItemFrameModels,
+                cullEmptyItemFrames, cullBackFacingItemFrames, itemFrameRenderDistance, itemFrameRenderBudget,
+                optimizeSigns, signTextRenderDistance);
     }
 }

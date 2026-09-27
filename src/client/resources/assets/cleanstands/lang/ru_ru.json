@@ -10,6 +10,7 @@
   "cleanstands.tab.quick": "Быстрый доступ",
   "cleanstands.tab.advanced": "Дополнительно",
   "cleanstands.tab.item_frames": "Рамки",
+  "cleanstands.tab.signs": "Таблички",
   "cleanstands.option.master": "Оптимизации CleanStands: %s",
   "cleanstands.option.enabled": "Скрытие стоек брони: %s",
   "cleanstands.option.armor_stand_mode": "Стойки брони: %s",
@@ -19,6 +20,7 @@
   "cleanstands.option.marker_only": "Цели: %s",
   "cleanstands.option.marker_only.all": "Все стойки брони",
   "cleanstands.option.marker_only.markers": "Только маркеры / невидимые",
+  "cleanstands.option.optimize_holograms": "Оптимизировать голограммы (без изменений картинки): %s",
   "cleanstands.option.notifications": "Уведомления в панели действий: %s",
   "cleanstands.option.sounds": "Звуковой отклик: %s",
   "cleanstands.option.item_frames": "Оптимизировать рамки: %s",
@@ -27,6 +29,8 @@
   "cleanstands.option.item_frame_budget": "Лимит ближайших рамок: %s",
   "cleanstands.option.cull_empty_item_frames": "Пропускать пустые скрытые рамки: %s",
   "cleanstands.option.cull_back_item_frames": "Пропускать рамки с обратной стороны: %s",
+  "cleanstands.option.optimize_signs": "Оптимизировать текст табличек (без изменений картинки): %s",
+  "cleanstands.option.sign_text_distance": "Дальность текста табличек: %s",
   "cleanstands.state.on": "ВКЛ",
   "cleanstands.state.off": "ВЫКЛ",
   "cleanstands.state.hidden": "СКРЫТЫ",
@@ -48,5 +52,5 @@
   "cleanstands.toast.frames_optimized": "Рамки: ОПТИМИЗИРОВАНЫ",
   "cleanstands.toast.frames_vanilla": "Рамки: ВАНИЛЬНЫЙ РЕНДЕР",
   "cleanstands.info.panel_title": "Управление отрисовкой",
-  "cleanstands.info.description": "CleanStands скрывает стойки и оптимизирует магазины с рамками. Предметы можно оставить без модели рамки, а дальние, пустые, обратные и превышающие лимит рамки отсекаются до подготовки отрисовки."
+  "cleanstands.info.description": "CleanStands скрывает стойки и оптимизирует магазины с рамками и табличками. Текст голограмм кэшируется, невидимые пустые стойки пропускаются, у табличек не рисуется текст обратной к камере стороны и пустые строки, а дальние, пустые, скрытые стеной и превышающие лимит рамки отсекаются до подготовки отрисовки."
 }

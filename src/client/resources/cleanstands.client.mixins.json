@@ -3,7 +3,9 @@
   "package": "org.lts.cleanstands.mixin",
   "compatibilityLevel": "JAVA_17",
   "client": [
+    "AbstractSignRendererMixin",
     "EntityRendererMixin",
+    "ArmorStandMixin",
     "ArmorStandRendererMixin",
     "ItemFrameRendererMixin",
     "LivingEntityRendererMixin"
