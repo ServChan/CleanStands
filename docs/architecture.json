@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "CleanStands Deep Architecture",
+    "output": "architecture.html",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "v1",
+        "label": "Stand render intercept",
+        "focus": [
+          "input_event",
+          "mixin_hook",
+          "core_engine",
+          "hud_renderer"
+        ],
+        "note": "Hooks ArmorStand rendering to hide base plates, invisible arms, or unwanted stands."
+      },
+      {
+        "id": "v2",
+        "label": "Equipment & tag evaluation",
+        "focus": [
+          "core_engine",
+          "math_engine",
+          "data_cache",
+          "config_store"
+        ],
+        "note": "Evaluates entity NBT tags, equipment slots, and caches visibility flags."
+      },
+      {
+        "id": "v3",
+        "label": "Gizmo outlines & config",
+        "focus": [
+          "core_engine",
+          "ui_screen",
+          "action_bridge",
+          "mod_compat"
+        ],
+        "note": "Draws debugging bounding box gizmos and configures filter rules via ModMenu."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "input_event",
+      "type": "external",
+      "label": "ArmorStand Stream",
+      "sublabel": "World Entity Tick Stream",
+      "tag": "Entity Stream",
+      "pos": [
+        50,
+        270
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "mixin_hook",
+      "type": "security",
+      "label": "StandRendererMixin",
+      "sublabel": "Render Layer Interceptor",
+      "tag": "Fabric Mixin",
+      "pos": [
+        320,
+        270
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "core_engine",
+      "type": "backend",
+      "label": "CleanStandsClient",
+      "sublabel": "Visibility Filter Engine",
+      "tag": "Core Controller",
+      "pos": [
+        590,
+        270
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "math_engine",
+      "type": "backend",
+      "label": "TagEquipmentEvaluator",
+      "sublabel": "NBT & Item Matcher",
+      "tag": "Logic Evaluator",
+      "pos": [
+        320,
+        420
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "data_cache",
+      "type": "database",
+      "label": "StandVisibilityCache",
+      "sublabel": "Entity State Map",
+      "tag": "Memory Cache",
+      "pos": [
+        590,
+        420
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "config_store",
+      "type": "database",
+      "label": "CleanStandsConfig",
+      "sublabel": "cleanstands.json config",
+      "tag": "Disk Config",
+      "pos": [
+        860,
+        420
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "ui_screen",
+      "type": "frontend",
+      "label": "CleanStandsScreen",
+      "sublabel": "Plate & Arm Toggle GUI",
+      "tag": "Client GUI",
+      "pos": [
+        590,
+        120
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "hud_renderer",
+      "type": "frontend",
+      "label": "StandOutlineRenderer",
+      "sublabel": "Bounding Box Shader Pass",
+      "tag": "Render Layer",
+      "pos": [
+        860,
+        120
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "action_bridge",
+      "type": "external",
+      "label": "RenderStatePatcher",
+      "sublabel": "Matrix Vertex Suppressor",
+      "tag": "GL Action",
+      "pos": [
+        860,
+        270
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "mod_compat",
+      "type": "external",
+      "label": "SodiumEntityCompat",
+      "sublabel": "Sodium Culling Interop",
+      "tag": "Sodium API",
+      "pos": [
+        1130,
+        270
+      ],
+      "size": [
+        180,
+        60
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Stand Filter & Visibility Core",
+      "wraps": [
+        "core_engine",
+        "data_cache",
+        "math_engine"
+      ],
+      "pad": 20
+    },
+    {
+      "kind": "region",
+      "label": "Presentation & Display Pipeline",
+      "wraps": [
+        "ui_screen",
+        "hud_renderer"
+      ],
+      "pad": 20
+    }
+  ],
+  "connections": [
+    {
+      "from": "input_event",
+      "to": "mixin_hook",
+      "label": "entity tick",
+      "variant": "emphasis"
+    },
+    {
+      "from": "mixin_hook",
+      "to": "core_engine",
+      "label": "intercept stand"
+    },
+    {
+      "from": "core_engine",
+      "to": "action_bridge",
+      "label": "suppress plate",
+      "variant": "emphasis"
+    },
+    {
+      "from": "action_bridge",
+      "to": "mod_compat",
+      "label": "sodium culling"
+    },
+    {
+      "from": "core_engine",
+      "to": "ui_screen",
+      "label": "open settings",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "labelDy": -20
+    },
+    {
+      "from": "ui_screen",
+      "to": "hud_renderer",
+      "label": "draw outline"
+    },
+    {
+      "from": "hud_renderer",
+      "to": "action_bridge",
+      "label": "patch vertex",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 20
+    },
+    {
+      "from": "mixin_hook",
+      "to": "math_engine",
+      "label": "inspect NBT",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 20
+    },
+    {
+      "from": "math_engine",
+      "to": "data_cache",
+      "label": "visible state"
+    },
+    {
+      "from": "core_engine",
+      "to": "data_cache",
+      "label": "cache entity",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 20
+    },
+    {
+      "from": "data_cache",
+      "to": "config_store",
+      "label": "save settings",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Targeted Matrix Stack Culling",
+      "items": [
+        "Cancels base plate and armor stand arm rendering before vertex submission",
+        "Maintains 100% item display fidelity without distracting wooden bases"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "High-Performance Entity Cache",
+      "items": [
+        "StandVisibilityCache maps entity IDs to bitwise visibility masks",
+        "Zero FPS penalty even in massive storage tech halls with 1,000+ armor stands"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Sodium & Iris Compatibility",
+      "items": [
+        "Seamlessly cooperates with Sodium entity culling pipeline without shadow bugs",
+        "Optional debug gizmo displays invisible stand bounding boxes on keypress"
+      ]
+    }
+  ]
+}
