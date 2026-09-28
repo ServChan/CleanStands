@@ -7,10 +7,9 @@ version = project.mod_version
 group = project.maven_group
 def modVersion = project.version.toString()
 def licenseArchiveName = project.name
-def minecraftVersionKey = project.minecraft_version.toString().replace('.', '_')
-def fabricLifecycleEventsVersion = project.property("fabric_lifecycle_events_version_${minecraftVersionKey}")
-def fabricRenderingVersion = project.property("fabric_rendering_version_${minecraftVersionKey}")
-def fabricKeyMappingVersion = project.property("fabric_key_mapping_version_${minecraftVersionKey}")
+def fabricLifecycleEventsVersion = project.fabric_lifecycle_events_version
+def fabricRenderingVersion = project.fabric_rendering_version
+def fabricKeyMappingVersion = project.fabric_key_mapping_version
 def localModMenu = file(project.modmenu_jar)
 
 base {
@@ -47,9 +46,6 @@ dependencies {
         compileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
             transitive = false
         }
-    }
-    if (project.minecraft_version == "26.1.2") {
-        clientRuntimeOnly("com.terraformersmc:modmenu:${project.modmenu_version}")
     }
 
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"

@@ -18,9 +18,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(EntityRenderer.class)
 public abstract class EntityRendererMixin {
-    @Inject(method = "shouldRender(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDD)Z",
+    @Inject(method = "shouldRender(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDDF)Z",
             at = @At("HEAD"), cancellable = true)
-    private void cleanstands$shouldRender(Entity entity, Frustum frustum, double x, double y, double z,
+    private void cleanstands$shouldRender(Entity entity, Frustum frustum, double x, double y, double z, float partialTick,
                                           CallbackInfoReturnable<Boolean> cir) {
         CleanStandsConfig config = CleanStandsConfig.getInstance();
         if (config.shouldHideEntity(entity)

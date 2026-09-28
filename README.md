@@ -1,9 +1,9 @@
 # CleanStands
 
-[![Minecraft Version](https://img.shields.io/badge/Minecraft-26.1.2%20%7C%2026.2-brightgreen?style=flat-square&logo=minecraft)](README.md)
+[![Minecraft Version](https://img.shields.io/badge/Minecraft-26.3-brightgreen?style=flat-square&logo=minecraft)](README.md)
 [![Platform](https://img.shields.io/badge/Platform-Fabric-blue?style=flat-square&logo=fabric)](README.md)
 [![Java Target](https://img.shields.io/badge/Java-25-orange?style=flat-square&logo=openjdk)](README.md)
-[![Mod Version](https://img.shields.io/badge/Version-1.4.0-purple?style=flat-square)](README.md)
+[![Mod Version](https://img.shields.io/badge/Version-1.5.0-purple?style=flat-square)](README.md)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 
 Client-side Fabric mod that hides armor stands, their equipment and holograms, and optimizes item frames with hotkeys and an in-game settings GUI, for cleaner and faster crowded areas.
@@ -12,7 +12,7 @@ Client-side Fabric mod that hides armor stands, their equipment and holograms, a
 
 ### Что это
 
-`CleanStands` (mod id `cleanstands`) — лёгкий клиентский Fabric-мод для Minecraft 26.1.2–26.2, очищающий экран от визуального мусора и поднимающий FPS на перегруженных спавнах, в торговых кварталах и лобби. Он скрывает стойки для брони с их экипировкой и текстовыми голограммами и оптимизирует рамки (Item Frames).
+`CleanStands` (mod id `cleanstands`) — лёгкий клиентский Fabric-мод для Minecraft 26.3, очищающий экран от визуального мусора и поднимающий FPS на перегруженных спавнах, в торговых кварталах и лобби. Он скрывает стойки для брони с их экипировкой и текстовыми голограммами и оптимизирует рамки (Item Frames).
 
 ### Возможности
 
@@ -42,19 +42,18 @@ Client-side Fabric mod that hides armor stands, their equipment and holograms, a
 ### Установка
 
 1. **Fabric Loader** `0.19.3+` и **Fabric API**.
-2. Скопируйте `cleanstands-1.4.0.jar` из `build/libs/` в папку `mods/`.
+2. Скопируйте `cleanstands-1.5.0.jar` из `build/libs/` в папку `mods/`.
 3. **Mod Menu** — опционально, открывает экран настроек.
 
-**Требования:** Minecraft `26.1.2`–`26.2` (один JAR) · Java `25` · только клиент.
+**Требования:** Minecraft `26.3` · Java `25` · только клиент.
 
 ### Сборка
 
 ```powershell
-.\gradlew.bat clean build                            # 26.1.2 (по умолчанию) + тесты
-.\gradlew.bat clean build "-Pminecraft_version=26.2" # проверка на 26.2
+.\gradlew.bat clean build
 ```
 
-Готовый JAR: `build/libs/cleanstands-1.4.0.jar`.
+Готовый JAR: `build/libs/cleanstands-1.5.0.jar`.
 
 ---
 
@@ -62,7 +61,7 @@ Client-side Fabric mod that hides armor stands, their equipment and holograms, a
 
 ### What It Is
 
-`CleanStands` (mod id `cleanstands`) is a lightweight client-side Fabric mod for Minecraft 26.1.2–26.2 that declutters the screen and lifts FPS in crowded spawns, shop districts, and lobbies. It hides armor stands with their equipment and text holograms, and optimizes item frames.
+`CleanStands` (mod id `cleanstands`) is a lightweight client-side Fabric mod for Minecraft 26.3 that declutters the screen and lifts FPS in crowded spawns, shop districts, and lobbies. It hides armor stands with their equipment and text holograms, and optimizes item frames.
 
 ### Features
 
@@ -92,19 +91,18 @@ A modern settings screen with embedded HUD panels, 3D armor-stand item rendering
 ### Installation
 
 1. **Fabric Loader** `0.19.3+` and **Fabric API**.
-2. Copy `cleanstands-1.4.0.jar` from `build/libs/` into `mods/`.
+2. Copy `cleanstands-1.5.0.jar` from `build/libs/` into `mods/`.
 3. **Mod Menu** — optional, opens the settings screen.
 
-**Requirements:** Minecraft `26.1.2`–`26.2` (single JAR) · Java `25` · client-only.
+**Requirements:** Minecraft `26.3` · Java `25` · client-only.
 
 ### Building
 
 ```powershell
-.\gradlew.bat clean build                            # 26.1.2 (default) + tests
-.\gradlew.bat clean build "-Pminecraft_version=26.2" # verify against 26.2
+.\gradlew.bat clean build
 ```
 
-Output JAR: `build/libs/cleanstands-1.4.0.jar`.
+Output JAR: `build/libs/cleanstands-1.5.0.jar`.
 
 ## Лицензия / License
 

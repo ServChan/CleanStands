@@ -1,5 +1,6 @@
 package org.lts.cleanstands.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -9,7 +10,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.lwjgl.glfw.GLFW;
 import org.lts.cleanstands.CleanStandsConfig;
 
 public class CleanStandsConfigScreen extends Screen {
@@ -404,7 +404,7 @@ public class CleanStandsConfigScreen extends Screen {
         if (super.keyPressed(event)) {
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+        if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
             saveAndClose();
             return true;
         }

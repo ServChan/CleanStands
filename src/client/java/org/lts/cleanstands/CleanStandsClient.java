@@ -1,5 +1,6 @@
 package org.lts.cleanstands;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -8,7 +9,6 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
-import org.lwjgl.glfw.GLFW;
 import org.lts.cleanstands.gui.CleanStandsConfigScreen;
 
 public final class CleanStandsClient implements ClientModInitializer {
@@ -29,19 +29,19 @@ public final class CleanStandsClient implements ClientModInitializer {
 
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.cleanstands.toggle",
-                GLFW.GLFW_KEY_UNKNOWN,
+                InputConstants.UNKNOWN.getValue(),
                 category
         ));
 
         toggleItemFramesKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.cleanstands.toggle_item_frames",
-                GLFW.GLFW_KEY_UNKNOWN,
+                InputConstants.UNKNOWN.getValue(),
                 category
         ));
 
         configKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.cleanstands.config",
-                GLFW.GLFW_KEY_UNKNOWN,
+                InputConstants.UNKNOWN.getValue(),
                 category
         ));
 
