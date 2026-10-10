@@ -13,6 +13,7 @@ import org.lts.cleanstands.gui.CleanStandsConfigScreen;
 
 public final class CleanStandsClient implements ClientModInitializer {
     public static final String MOD_ID = "cleanstands";
+    public static final ModLog LOGGER = ModLog.root();
 
     private static KeyMapping toggleKey;
     private static KeyMapping toggleItemFramesKey;
@@ -106,5 +107,7 @@ public final class CleanStandsClient implements ClientModInitializer {
 
             ItemFrameBudgetManager.update(client);
         });
+
+        LOGGER.ready();
     }
 }

@@ -39,11 +39,8 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 public class CleanStandsConfig {
-    private static final Logger LOGGER = LoggerFactory.getLogger("CleanStands");
+    private static final ModLog LOGGER = ModLog.root();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static volatile CleanStandsConfig INSTANCE;
@@ -359,13 +356,13 @@ public class CleanStandsConfig {
             return loaded;
         }
 
-        LOGGER.warn("Failed to load cleanstands.json, attempting backup recovery");
+        LOGGER.warn("Config {} is unreadable; trying the backup", path);
         quarantine(path);
         Path backupPath = getBackupConfigPath();
         if (Files.exists(backupPath)) {
             CleanStandsConfig recovered = read(backupPath);
             if (recovered != null) {
-                LOGGER.info("Recovered cleanstands configuration from backup");
+                LOGGER.info("Recovered config from backup {}", backupPath);
                 writeToDisk(recovered);
                 return recovered;
             }
@@ -384,7 +381,7 @@ public class CleanStandsConfig {
             }
             return parsed;
         } catch (JsonParseException | IOException e) {
-            LOGGER.warn("Could not read {}", path.getFileName(), e);
+            LOGGER.warn("Could not read {}", path, e);
             return null;
         }
     }
@@ -393,7 +390,7 @@ public class CleanStandsConfig {
         try {
             Files.move(path, getCorruptConfigPath(), StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            LOGGER.warn("Could not move the unreadable cleanstands.json aside", e);
+            LOGGER.warn("Could not move unreadable {} aside", path, e);
         }
     }
 
@@ -425,7 +422,7 @@ public class CleanStandsConfig {
                 try {
                     Files.copy(path, bakPath, StandardCopyOption.REPLACE_EXISTING);
                 } catch (IOException e) {
-                    LOGGER.warn("Could not refresh cleanstands.json.bak", e);
+                    LOGGER.warn("Could not refresh backup {}", bakPath, e);
                 }
             }
 
@@ -436,7 +433,7 @@ public class CleanStandsConfig {
             }
             return true;
         } catch (IOException e) {
-            LOGGER.error("Failed to save cleanstands configuration", e);
+            LOGGER.error("Could not save {}", path, e);
             try {
                 Files.deleteIfExists(tmpPath);
             } catch (IOException ignored) {
@@ -487,7 +484,7 @@ public class CleanStandsConfig {
             EXECUTOR.shutdown();
             try {
                 if (!EXECUTOR.awaitTermination(2, TimeUnit.SECONDS)) {
-                    LOGGER.warn("Timed out while flushing cleanstands.json");
+                    LOGGER.warn("Timed out waiting for the config writer; saving {} directly", getConfigPath());
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
