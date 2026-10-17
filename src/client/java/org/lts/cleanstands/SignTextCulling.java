@@ -1,6 +1,7 @@
 package org.lts.cleanstands;
 
 import net.minecraft.util.FormattedCharSequence;
+import org.lts.cleanstands.render.CachedText;
 
 public final class SignTextCulling {
     static final double MIN_DEPTH_BEHIND = 0.25;
@@ -33,6 +34,9 @@ public final class SignTextCulling {
     }
 
     public static boolean isBlankLine(FormattedCharSequence line) {
+        if (line instanceof CachedText cached) {
+            return cached.isBlank();
+        }
         return line == null || line.accept((index, style, codePoint) -> false);
     }
 }

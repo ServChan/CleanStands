@@ -34,7 +34,7 @@ public final class ItemFrameBudgetManager {
 
     public static void update(Minecraft client) {
         CleanStandsConfig config = CleanStandsConfig.getInstance();
-        if (client.level == null || client.player == null || !config.enabled || !config.optimizeItemFrames) {
+        if (client.level == null || client.player == null || !config.enabled) {
             reset();
             return;
         }
@@ -45,7 +45,7 @@ public final class ItemFrameBudgetManager {
                 ? targetedFrame.getId()
                 : -1;
 
-        if (config.itemFrameRenderBudget <= 0) {
+        if (!config.limitsItemFrames()) {
             snapshot = Snapshot.DISABLED;
             lastComputedTick = Long.MIN_VALUE;
             return;

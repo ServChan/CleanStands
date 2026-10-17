@@ -7,11 +7,11 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.CycleButton;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
@@ -22,10 +22,17 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public final class OptionList extends ContainerObjectSelectionList<OptionList.Row> {
-    public static final int ROW = 24;
+    public static final int CONTROL_HEIGHT = 20;
     public static final int SWITCH_WIDTH = 44;
+    private static final int ROW_TOP = 24;
+    private static final int LINE = 10;
     private static final int TEXT = 0xFFFFFFFF;
     private static final int TEXT_DIM = 0xFFA0A0A0;
+    private static final int TEXT_DISABLED = 0xFF707070;
+    private static final int HEADER = 0xFFFFFF55;
+    private static final int RULE = 0x40FFFFFF;
+    private static final int PANEL = 0x66000000;
+    private static final int PANEL_EDGE = 0x33FFFFFF;
 
     private final Font font;
     private final int maxRowWidth;
@@ -33,31 +40,29 @@ public final class OptionList extends ContainerObjectSelectionList<OptionList.Ro
     private Runnable changed = this::refresh;
 
     public OptionList(Minecraft minecraft, int maxRowWidth) {
-        super(minecraft, 0, 0, 0, ROW);
+        super(minecraft, 0, 0, 0, ROW_TOP);
         this.font = minecraft.font;
         this.maxRowWidth = maxRowWidth;
     }
 
     public void place(int x, int y, int width, int height) {
         updateSizeAndPosition(width, height, x, y);
-        boolean changed = false;
+        boolean resized = false;
         for (Row row : children()) {
-            if (row instanceof TextRow text) {
-                int rowHeight = text.wrap(getRowWidth() - 4);
-                if (rowHeight != text.getHeight()) {
-                    text.setHeight(rowHeight);
-                    changed = true;
-                }
+            int rowHeight = row.layout(getRowWidth());
+            if (rowHeight != row.getHeight()) {
+                row.setHeight(rowHeight);
+                resized = true;
             }
         }
-        if (changed) {
+        if (resized) {
             updateSizeAndPosition(width, height, x, y);
         }
     }
 
     @Override
     public int getRowWidth() {
-        return Math.max(120, Math.min(maxRowWidth, this.width - 32));
+        return Math.max(160, Math.min(maxRowWidth, this.width - 24));
     }
 
     public void onChange(Runnable action) {
@@ -70,22 +75,32 @@ public final class OptionList extends ContainerObjectSelectionList<OptionList.Ro
         }
     }
 
-    public void header(Component text) {
-        int padding = children().isEmpty() ? 0 : 10;
-        addEntry(new HeaderRow(text, padding), padding + 20);
+    private void add(Row row) {
+        addEntry(row, row.layout(getRowWidth()));
     }
 
-    public void text(Component text) {
-        TextRow row = new TextRow(text);
-        addEntry(row, row.wrap(getRowWidth() - 4));
+    public void header(Component title, Component subtitle) {
+        add(new HeaderRow(title, subtitle, !children().isEmpty()));
     }
 
-    public CycleButton<Boolean> toggle(Component label, Component hint, BooleanSupplier value, Consumer<Boolean> change, BooleanSupplier active) {
+    public void note(Component text) {
+        add(new NoteRow(() -> text));
+    }
+
+    public void note(Supplier<Component> text) {
+        add(new NoteRow(text));
+    }
+
+    public void panel(Supplier<List<Component>> lines, int lineCount) {
+        add(new PanelRow(lines, lineCount));
+    }
+
+    public CycleButton<Boolean> toggle(Component label, Component description, BooleanSupplier value, Consumer<Boolean> change,
+                                       BooleanSupplier active) {
         CycleButton<Boolean> button = CycleButton.onOffBuilder(value.getAsBoolean())
                 .displayOnlyValue()
-                .withTooltip(state -> hint == null ? null : Tooltip.create(hint))
-                .withCustomNarration(cycle -> CommonComponents.joinForNarration(label, cycle.createDefaultNarrationMessage()))
-                .create(0, 0, SWITCH_WIDTH, 20, label, (cycle, state) -> {
+                .withCustomNarration(cycle -> narration(label, cycle.createDefaultNarrationMessage(), description))
+                .create(0, 0, SWITCH_WIDTH, CONTROL_HEIGHT, label, (cycle, state) -> {
                     change.accept(state);
                     changed.run();
                 });
@@ -93,23 +108,21 @@ public final class OptionList extends ContainerObjectSelectionList<OptionList.Ro
             button.setValue(value.getAsBoolean());
             button.active = active == null || active.getAsBoolean();
         });
-        addEntry(new LabeledRow(label, hint, List.of(button)), ROW);
+        add(new OptionRow(label, description, button));
         return button;
     }
 
-    public <T> CycleButton<T> cycle(Component label, Component hint, List<T> values, Function<T, Component> names, Supplier<T> value,
-            Consumer<T> change, BooleanSupplier active) {
+    public <T> CycleButton<T> cycle(Component label, Component description, List<T> values, Function<T, Component> names,
+                                    Supplier<T> value, Consumer<T> change, BooleanSupplier active) {
         int widest = 0;
         for (T candidate : values) {
             widest = Math.max(widest, font.width(names.apply(candidate)));
         }
-        int width = Math.min(150, Math.max(SWITCH_WIDTH + 16, widest + 20));
         CycleButton<T> button = CycleButton.builder(names, value.get())
                 .withValues(values)
                 .displayOnlyValue()
-                .withTooltip(state -> hint == null ? null : Tooltip.create(hint))
-                .withCustomNarration(cycle -> CommonComponents.joinForNarration(label, cycle.createDefaultNarrationMessage()))
-                .create(0, 0, width, 20, label, (cycle, state) -> {
+                .withCustomNarration(cycle -> narration(label, cycle.createDefaultNarrationMessage(), description))
+                .create(0, 0, controlWidth(widest), CONTROL_HEIGHT, label, (cycle, state) -> {
                     change.accept(state);
                     changed.run();
                 });
@@ -117,44 +130,47 @@ public final class OptionList extends ContainerObjectSelectionList<OptionList.Ro
             button.setValue(value.get());
             button.active = active == null || active.getAsBoolean();
         });
-        addEntry(new LabeledRow(label, hint, List.of(button)), ROW);
+        add(new OptionRow(label, description, button));
         return button;
     }
 
-    public Button action(Component label, Component hint, Supplier<Component> value, Runnable press, BooleanSupplier active) {
-        int width = Math.min(150, Math.max(SWITCH_WIDTH + 16, font.width(value.get()) + 20));
-        Button button = Button.builder(value.get(), pressed -> {
-            press.run();
-            changed.run();
-        }).bounds(0, 0, width, 20).createNarration(narration -> CommonComponents.joinForNarration(label, narration.get())).build();
-        if (hint != null) {
-            button.setTooltip(Tooltip.create(hint));
+    public Button action(Component label, Component description, List<Component> possibleValues, Supplier<Component> value,
+                         Runnable press, BooleanSupplier active) {
+        int widest = font.width(value.get());
+        for (Component candidate : possibleValues) {
+            widest = Math.max(widest, font.width(candidate));
         }
+        Button button = Button.builder(value.get(), pressed -> {
+                    press.run();
+                    changed.run();
+                })
+                .bounds(0, 0, controlWidth(widest), CONTROL_HEIGHT)
+                .createNarration(message -> narration(label, message.get(), description))
+                .build();
         refreshers.add(() -> {
             button.setMessage(value.get());
             button.active = active == null || active.getAsBoolean();
         });
-        addEntry(new LabeledRow(label, hint, List.of(button)), ROW);
+        add(new OptionRow(label, description, button));
         return button;
     }
 
-    public <W extends AbstractWidget> W labeled(Component label, Component hint, W widget) {
-        addEntry(new LabeledRow(label, hint, List.of(widget)), ROW);
-        return widget;
+    private static int controlWidth(int textWidth) {
+        return Math.min(150, Math.max(SWITCH_WIDTH + 16, textWidth + 20));
     }
 
-    public void group(Component label, Component hint, List<? extends AbstractWidget> widgets) {
-        addEntry(new LabeledRow(label, hint, List.copyOf(widgets)), ROW);
-    }
-
-    public void buttons(List<? extends AbstractWidget> widgets) {
-        addEntry(new ButtonsRow(List.copyOf(widgets)), ROW + 4);
+    private static MutableComponent narration(Component label, Component state, Component description) {
+        return description == null
+                ? CommonComponents.joinForNarration(label, state)
+                : CommonComponents.joinForNarration(label, state, description);
     }
 
     public abstract static class Row extends ContainerObjectSelectionList.Entry<Row> {
         protected List<AbstractWidget> widgets() {
             return List.of();
         }
+
+        abstract int layout(int width);
 
         @Override
         public List<? extends GuiEventListener> children() {
@@ -168,105 +184,155 @@ public final class OptionList extends ContainerObjectSelectionList<OptionList.Ro
     }
 
     private final class HeaderRow extends Row {
-        private final Component text;
-        private final int padding;
+        private final Component title;
+        private final Component subtitle;
+        private final int gapAbove;
+        private List<FormattedCharSequence> subtitleLines = List.of();
 
-        HeaderRow(Component text, int padding) {
-            this.text = text;
-            this.padding = padding;
+        HeaderRow(Component title, Component subtitle, boolean gapAbove) {
+            this.title = title;
+            this.subtitle = subtitle;
+            this.gapAbove = gapAbove ? 10 : 2;
+        }
+
+        @Override
+        int layout(int width) {
+            subtitleLines = subtitle == null ? List.of() : font.split(subtitle, Math.max(40, width - 4));
+            return gapAbove + 16 + subtitleLines.size() * LINE + (subtitleLines.isEmpty() ? 0 : 4);
         }
 
         @Override
         public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
-            graphics.centeredText(font, text, getContentXMiddle(), getY() + padding + 6, TEXT);
+            int x = getContentX();
+            int y = getContentY() + gapAbove;
+            graphics.text(font, title, x, y, HEADER, true);
+            int ruleStart = x + font.width(title) + 6;
+            if (ruleStart < getContentRight()) {
+                graphics.fill(ruleStart, y + 4, getContentRight(), y + 5, RULE);
+            }
+            for (int i = 0; i < subtitleLines.size(); i++) {
+                graphics.text(font, subtitleLines.get(i), x, y + 14 + i * LINE, TEXT_DIM, false);
+            }
         }
     }
 
-    private final class TextRow extends Row {
-        private final Component text;
+    private final class NoteRow extends Row {
+        private final Supplier<Component> text;
+        private Component laidOut;
+        private int wrapWidth;
         private List<FormattedCharSequence> lines = List.of();
 
-        TextRow(Component text) {
+        NoteRow(Supplier<Component> text) {
             this.text = text;
         }
 
-        int wrap(int width) {
-            lines = font.split(text, Math.max(40, width));
-            return lines.size() * 10 + 6;
+        @Override
+        int layout(int width) {
+            wrapWidth = Math.max(40, width - 4);
+            laidOut = text.get();
+            lines = font.split(laidOut, wrapWidth);
+            return Math.max(1, lines.size()) * LINE + 6;
         }
 
         @Override
         public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
-            for (int i = 0; i < lines.size(); i++) {
-                graphics.text(font, lines.get(i), getContentX(), getContentY() + 1 + i * 10, TEXT_DIM, false);
+            Component current = text.get();
+            if (!current.equals(laidOut)) {
+                laidOut = current;
+                lines = font.split(current, wrapWidth);
+            }
+            int shown = Math.min(lines.size(), Math.max(1, (getHeight() - 6) / LINE));
+            for (int i = 0; i < shown; i++) {
+                graphics.text(font, lines.get(i), getContentX(), getContentY() + 1 + i * LINE, TEXT_DIM, false);
             }
         }
     }
 
-    private final class LabeledRow extends Row {
-        private static final int GAP = 2;
-        private final Component label;
-        private final Component hint;
-        private final List<AbstractWidget> widgets;
+    private final class PanelRow extends Row {
+        private final Supplier<List<Component>> lines;
+        private final int lineCount;
 
-        LabeledRow(Component label, Component hint, List<AbstractWidget> widgets) {
-            this.label = label;
-            this.hint = hint;
-            this.widgets = widgets;
+        PanelRow(Supplier<List<Component>> lines, int lineCount) {
+            this.lines = lines;
+            this.lineCount = lineCount;
         }
 
         @Override
-        protected List<AbstractWidget> widgets() {
-            return widgets;
+        int layout(int width) {
+            return lineCount * (LINE + 1) + 14;
         }
 
         @Override
         public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
+            int left = getContentX();
+            int top = getContentY();
             int right = getContentRight();
-            for (int i = widgets.size() - 1; i >= 0; i--) {
-                AbstractWidget widget = widgets.get(i);
-                right -= widget.getWidth();
-                widget.setPosition(right, getContentY());
-                widget.extractRenderState(graphics, mouseX, mouseY, a);
-                right -= GAP;
+            int bottom = top + getHeight() - 4;
+            graphics.fill(left, top, right, bottom, PANEL);
+            graphics.fill(left, top, right, top + 1, PANEL_EDGE);
+            graphics.fill(left, bottom - 1, right, bottom, PANEL_EDGE);
+            List<Component> current = lines.get();
+            int room = right - left - 12;
+            for (int i = 0; i < Math.min(lineCount, current.size()); i++) {
+                Component line = current.get(i);
+                String full = line.getString();
+                if (font.width(line) <= room) {
+                    graphics.text(font, line, left + 6, top + 5 + i * (LINE + 1), TEXT, false);
+                } else {
+                    String shown = font.plainSubstrByWidth(full, Math.max(0, room - font.width("..."))) + "...";
+                    graphics.text(font, shown, left + 6, top + 5 + i * (LINE + 1), TEXT, false);
+                }
             }
-            int room = right - getContentX() - 6;
-            String full = label.getString();
-            String shown = font.width(full) <= room ? full : font.plainSubstrByWidth(full, Math.max(0, room - font.width("..."))) + "...";
+        }
+    }
+
+    private final class OptionRow extends Row {
+        private static final int GAP = 6;
+        private final Component label;
+        private final Component description;
+        private final AbstractWidget control;
+        private List<FormattedCharSequence> descriptionLines = List.of();
+
+        OptionRow(Component label, Component description, AbstractWidget control) {
+            this.label = label;
+            this.description = description;
+            this.control = control;
+        }
+
+        @Override
+        protected List<AbstractWidget> widgets() {
+            return List.of(control);
+        }
+
+        @Override
+        int layout(int width) {
+            descriptionLines = description == null ? List.of() : font.split(description, Math.max(40, width - 4));
+            return ROW_TOP + (descriptionLines.isEmpty() ? 0 : descriptionLines.size() * LINE + 4);
+        }
+
+        @Override
+        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
             int x = getContentX();
             int y = getContentY();
-            graphics.text(font, shown, x, y + 6, widgets.getFirst().active ? TEXT : TEXT_DIM, true);
-            boolean over = mouseX >= x && mouseX < x + font.width(shown) && mouseY >= y + 4 && mouseY < y + 16;
-            boolean clipped = !shown.equals(full);
-            if (over && (hint != null || clipped)) {
-                Component tip = hint == null ? label : clipped ? label.copy().append("\n").append(hint) : hint;
-                graphics.setTooltipForNextFrame(font, tip, mouseX, mouseY);
+            control.setPosition(getContentRight() - control.getWidth(), y);
+            control.extractRenderState(graphics, mouseX, mouseY, a);
+
+            int room = getContentRight() - control.getWidth() - GAP - x;
+            String full = label.getString();
+            boolean clipped = font.width(label) > room;
+            boolean active = control.active;
+            if (clipped) {
+                String shown = font.plainSubstrByWidth(full, Math.max(0, room - font.width("..."))) + "...";
+                graphics.text(font, shown, x, y + 6, active ? TEXT : TEXT_DISABLED, true);
+            } else {
+                graphics.text(font, label, x, y + 6, active ? TEXT : TEXT_DISABLED, true);
             }
-        }
-    }
-
-    private final class ButtonsRow extends Row {
-        private final List<AbstractWidget> buttons;
-
-        ButtonsRow(List<AbstractWidget> buttons) {
-            this.buttons = buttons;
-        }
-
-        @Override
-        protected List<AbstractWidget> widgets() {
-            return buttons;
-        }
-
-        @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
-            int gap = 4;
-            int each = Math.min(150, (getContentWidth() - gap * (buttons.size() - 1)) / buttons.size());
-            int x = getContentXMiddle() - (each * buttons.size() + gap * (buttons.size() - 1)) / 2;
-            for (AbstractWidget button : buttons) {
-                button.setWidth(each);
-                button.setPosition(x, getContentY() + 4);
-                button.extractRenderState(graphics, mouseX, mouseY, a);
-                x += each + gap;
+            for (int i = 0; i < descriptionLines.size(); i++) {
+                graphics.text(font, descriptionLines.get(i), x, y + ROW_TOP + i * LINE, active ? TEXT_DIM : TEXT_DISABLED, false);
+            }
+            boolean overLabel = mouseX >= x && mouseX < x + room && mouseY >= y + 4 && mouseY < y + 16;
+            if (clipped && overLabel) {
+                graphics.setTooltipForNextFrame(font, label, mouseX, mouseY);
             }
         }
     }

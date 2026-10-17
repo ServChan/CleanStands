@@ -1,6 +1,5 @@
 package org.lts.cleanstands.gui;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -16,6 +15,8 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import org.lts.cleanstands.CleanStandsConfig;
+import org.lts.cleanstands.ConfigPreset;
+import org.lts.cleanstands.render.RenderStats;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,45 +24,48 @@ import java.util.function.Consumer;
 
 public class CleanStandsConfigScreen extends Screen {
     private static final int FOOTER = 33;
-    private static final int ROW_WIDTH = 310;
-    private static final List<Integer> ITEM_FRAME_DISTANCES = List.of(16, 24, 32, 48, 64, 96, 0);
-    private static final List<Integer> ITEM_FRAME_BUDGETS = List.of(64, 96, 128, 192, 256, 384, 0);
+    private static final int ROW_WIDTH = 340;
+    private static final List<Integer> ITEM_FRAME_DISTANCES = List.of(0, 16, 24, 32, 48, 64, 96);
+    private static final List<Integer> ITEM_FRAME_BUDGETS = List.of(0, 64, 96, 128, 192, 256, 384);
     private static final List<Integer> SIGN_TEXT_DISTANCES = List.of(0, 16, 24, 32, 48);
 
     private final Screen parent;
-    private final CleanStandsConfig workingConfig;
+    private final CleanStandsConfig original;
+    private final CleanStandsConfig working;
     private final TabManager tabManager = new TabManager(this::addRenderableWidget, this::removeWidget, this::remember, tab -> {
     });
     private final List<ListTab> tabs = new ArrayList<>();
     private MenuTabBar tabBar;
     private int activeTab;
+    private boolean closing;
 
     public CleanStandsConfigScreen(Screen parent) {
         super(Component.translatable("cleanstands.screen.title"));
         this.parent = parent;
-        this.workingConfig = CleanStandsConfig.getInstance().copy();
+        this.original = CleanStandsConfig.getInstance().copy();
+        this.working = original.copy();
     }
 
     @Override
     protected void init() {
         tabs.clear();
-        tabs.add(tab("cleanstands.tab.quick", this::quickTab));
-        tabs.add(tab("cleanstands.tab.advanced", this::advancedTab));
+        tabs.add(tab("cleanstands.tab.overview", this::overviewTab));
         tabs.add(tab("cleanstands.tab.item_frames", this::itemFramesTab));
         tabs.add(tab("cleanstands.tab.signs", this::signsTab));
+        tabs.add(tab("cleanstands.tab.stands", this::standsTab));
         int selected = activeTab;
         tabBar = MenuTabBar.builder(tabManager, this.width).addTabs(tabs.toArray(Tab[]::new)).build();
         addRenderableWidget(tabBar);
 
         int gap = 8;
-        int buttonWidth = Math.min(100, (this.width - 24 - gap * 2) / 3);
+        int buttonWidth = Math.min(110, (this.width - 24 - gap * 2) / 3);
         int left = (this.width - buttonWidth * 3 - gap * 2) / 2;
         int y = this.height - 27;
         addRenderableWidget(Button.builder(Component.translatable("cleanstands.button.reset"), button -> resetDefaults())
                 .bounds(left, y, buttonWidth, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("cleanstands.button.save"), button -> saveAndClose())
+        addRenderableWidget(Button.builder(Component.translatable("cleanstands.button.cancel"), button -> cancel())
                 .bounds(left + buttonWidth + gap, y, buttonWidth, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("cleanstands.button.cancel"), button -> closeScreen())
+        addRenderableWidget(Button.builder(Component.translatable("cleanstands.button.done"), button -> saveAndClose())
                 .bounds(left + (buttonWidth + gap) * 2, y, buttonWidth, 20).build());
 
         tabBar.selectTab(Math.max(0, Math.min(tabs.size() - 1, selected)), false);
@@ -72,7 +76,7 @@ public class CleanStandsConfigScreen extends Screen {
 
     private ListTab tab(String key, Consumer<OptionList> content) {
         OptionList list = new OptionList(this.minecraft, ROW_WIDTH);
-        list.onChange(this::refreshAll);
+        list.onChange(this::changed);
         content.accept(list);
         list.refresh();
         return new ListTab(Component.translatable(key), list);
@@ -85,70 +89,198 @@ public class CleanStandsConfigScreen extends Screen {
         }
     }
 
-    private void quickTab(OptionList list) {
-        list.text(Component.translatable("cleanstands.info.description"));
-        list.toggle(Component.translatable("cleanstands.option.master"), null,
-                () -> workingConfig.enabled, value -> workingConfig.enabled = value, null);
-        list.action(Component.translatable("cleanstands.option.armor_stand_mode"), Component.translatable("cleanstands.option.armor_stand_mode.hint"),
-                this::armorStandModeLabel, this::cycleArmorStandMode, null);
-        list.toggle(Component.translatable("cleanstands.option.item_frames"), null,
-                () -> workingConfig.optimizeItemFrames, value -> workingConfig.optimizeItemFrames = value, this::enabled);
-        list.toggle(Component.translatable("cleanstands.option.notifications"), null,
-                () -> workingConfig.showNotifications, value -> workingConfig.showNotifications = value, null);
-        list.toggle(Component.translatable("cleanstands.option.sounds"), null,
-                () -> workingConfig.playSounds, value -> workingConfig.playSounds = value, null);
-    }
-
-    private void advancedTab(OptionList list) {
-        list.toggle(Component.translatable("cleanstands.option.hide_stand"), null,
-                () -> workingConfig.hideModels, value -> workingConfig.hideModels = value, this::enabled);
-        list.toggle(Component.translatable("cleanstands.option.hide_held_items"), null,
-                () -> workingConfig.hideHeldItems, value -> workingConfig.hideHeldItems = value, this::enabled);
-        list.toggle(Component.translatable("cleanstands.option.hide_nametags"), null,
-                () -> workingConfig.hideNameTags, value -> workingConfig.hideNameTags = value, this::enabled);
-        list.cycle(Component.translatable("cleanstands.option.marker_only"), null, List.of(false, true),
-                markers -> Component.translatable(markers ? "cleanstands.option.marker_only.markers" : "cleanstands.option.marker_only.all"),
-                () -> workingConfig.markerOnly, value -> workingConfig.markerOnly = value, this::enabled);
-        list.toggle(Component.translatable("cleanstands.option.optimize_holograms"), Component.translatable("cleanstands.option.optimize_holograms.hint"),
-                () -> workingConfig.optimizeHolograms, value -> workingConfig.optimizeHolograms = value, this::enabled);
+    private void overviewTab(OptionList list) {
+        list.panel(this::overviewStats, 6);
+        list.toggle(t("option.master"), t("option.master.desc"),
+                () -> working.enabled, value -> working.enabled = value, null);
+        list.header(t("header.preset"), null);
+        list.action(t("option.preset"), null, presetNames(), this::presetLabel, this::cyclePreset, null);
+        list.note(this::presetDescription);
+        list.header(t("header.feedback"), null);
+        list.toggle(t("option.notifications"), t("option.notifications.desc"),
+                () -> working.showNotifications, value -> working.showNotifications = value, null);
+        list.toggle(t("option.sounds"), null,
+                () -> working.playSounds, value -> working.playSounds = value, null);
+        list.note(t("info.keys"));
     }
 
     private void itemFramesTab(OptionList list) {
-        list.toggle(Component.translatable("cleanstands.option.item_frames"), null,
-                () -> workingConfig.optimizeItemFrames, value -> workingConfig.optimizeItemFrames = value, this::enabled);
-        list.toggle(Component.translatable("cleanstands.option.hide_item_frame_models"), Component.translatable("cleanstands.option.hide_item_frame_models.hint"),
-                () -> workingConfig.hideItemFrameModels, value -> workingConfig.hideItemFrameModels = value, this::framesEnabled);
-        list.cycle(Component.translatable("cleanstands.option.item_frame_distance"), Component.translatable("cleanstands.option.item_frame_distance.hint"),
+        list.panel(this::frameStats, 3);
+        list.header(t("header.lossless"), t("header.lossless.desc"));
+        list.toggle(t("option.cull_hidden_frames"), t("option.cull_hidden_frames.desc"),
+                () -> working.cullHiddenFrames, value -> working.cullHiddenFrames = value, this::enabled);
+        list.toggle(t("option.cull_back_item_frames"), t("option.cull_back_item_frames.desc"),
+                () -> working.cullBackFacingItemFrames, value -> working.cullBackFacingItemFrames = value, this::enabled);
+        list.toggle(t("option.cull_item_faces"), t("option.cull_item_faces.desc"),
+                () -> working.cullItemFaces, value -> working.cullItemFaces = value, this::enabled);
+        list.toggle(t("option.cache_item_models"), t("option.cache_item_models.desc"),
+                () -> working.cacheItemModels, value -> working.cacheItemModels = value, this::enabled);
+        list.header(t("header.simplify"), t("header.simplify.frames"));
+        list.toggle(t("option.item_frames"), t("option.item_frames.desc"),
+                () -> working.optimizeItemFrames, value -> working.optimizeItemFrames = value, this::enabled);
+        list.toggle(t("option.hide_item_frame_models"), t("option.hide_item_frame_models.desc"),
+                () -> working.hideItemFrameModels, value -> working.hideItemFrameModels = value, this::framesSimplified);
+        list.toggle(t("option.cull_empty_item_frames"), t("option.cull_empty_item_frames.desc"),
+                () -> working.cullEmptyItemFrames, value -> working.cullEmptyItemFrames = value, this::framesSimplified);
+        list.cycle(t("option.item_frame_distance"), t("option.item_frame_distance.desc"),
                 ITEM_FRAME_DISTANCES, CleanStandsConfigScreen::distanceLabel,
-                () -> workingConfig.itemFrameRenderDistance, value -> workingConfig.itemFrameRenderDistance = value, this::framesEnabled);
-        list.cycle(Component.translatable("cleanstands.option.item_frame_budget"), Component.translatable("cleanstands.option.item_frame_budget.hint"),
+                () -> working.itemFrameRenderDistance, value -> working.itemFrameRenderDistance = value, this::framesSimplified);
+        list.cycle(t("option.item_frame_budget"), t("option.item_frame_budget.desc"),
                 ITEM_FRAME_BUDGETS, CleanStandsConfigScreen::itemFrameBudgetLabel,
-                () -> workingConfig.itemFrameRenderBudget, value -> workingConfig.itemFrameRenderBudget = value, this::framesEnabled);
-        list.toggle(Component.translatable("cleanstands.option.cull_empty_item_frames"), null,
-                () -> workingConfig.cullEmptyItemFrames, value -> workingConfig.cullEmptyItemFrames = value, this::framesEnabled);
-        list.toggle(Component.translatable("cleanstands.option.cull_back_item_frames"), null,
-                () -> workingConfig.cullBackFacingItemFrames, value -> workingConfig.cullBackFacingItemFrames = value, this::framesEnabled);
+                () -> working.itemFrameRenderBudget, value -> working.itemFrameRenderBudget = value, this::framesSimplified);
     }
 
     private void signsTab(OptionList list) {
-        list.toggle(Component.translatable("cleanstands.option.optimize_signs"), Component.translatable("cleanstands.option.optimize_signs.hint"),
-                () -> workingConfig.optimizeSigns, value -> workingConfig.optimizeSigns = value, this::enabled);
-        list.cycle(Component.translatable("cleanstands.option.sign_text_distance"), null, SIGN_TEXT_DISTANCES, CleanStandsConfigScreen::distanceLabel,
-                () -> workingConfig.signTextRenderDistance, value -> workingConfig.signTextRenderDistance = value, this::enabled);
+        list.panel(this::signStats, 2);
+        list.header(t("header.lossless"), t("header.lossless.desc"));
+        list.toggle(t("option.cull_offscreen_signs"), t("option.cull_offscreen_signs.desc"),
+                () -> working.cullOffscreenSigns, value -> working.cullOffscreenSigns = value, this::enabled);
+        list.toggle(t("option.optimize_signs"), t("option.optimize_signs.desc"),
+                () -> working.optimizeSigns, value -> working.optimizeSigns = value, this::enabled);
+        list.toggle(t("option.cache_text"), t("option.cache_text.desc"),
+                () -> working.cacheTextLayout, value -> working.cacheTextLayout = value, this::enabled);
+        list.header(t("header.simplify"), t("header.simplify.signs"));
+        list.cycle(t("option.sign_text_distance"), t("option.sign_text_distance.desc"), SIGN_TEXT_DISTANCES,
+                CleanStandsConfigScreen::distanceLabel,
+                () -> working.signTextRenderDistance, value -> working.signTextRenderDistance = value, this::enabled);
+    }
+
+    private void standsTab(OptionList list) {
+        list.panel(this::standStats, 2);
+        list.action(t("option.armor_stand_mode"), t("option.armor_stand_mode.desc"), standModeNames(),
+                this::armorStandModeLabel, this::cycleArmorStandMode, this::enabled);
+        list.header(t("header.lossless"), t("header.lossless.desc"));
+        list.toggle(t("option.cull_hidden_stands"), t("option.cull_hidden_stands.desc"),
+                () -> working.cullHiddenStands, value -> working.cullHiddenStands = value, this::enabled);
+        list.toggle(t("option.fast_name_tags"), t("option.fast_name_tags.desc"),
+                () -> working.fastNameTags, value -> working.fastNameTags = value, this::enabled);
+        list.toggle(t("option.optimize_holograms"), t("option.optimize_holograms.desc"),
+                () -> working.optimizeHolograms, value -> working.optimizeHolograms = value, this::enabled);
+        list.toggle(t("option.cache_text"), t("option.cache_text.desc"),
+                () -> working.cacheTextLayout, value -> working.cacheTextLayout = value, this::enabled);
+        list.header(t("header.hide"), t("header.hide.stands"));
+        list.toggle(t("option.hide_stand"), null,
+                () -> working.hideModels, value -> working.hideModels = value, this::standsHidden);
+        list.toggle(t("option.hide_held_items"), null,
+                () -> working.hideHeldItems, value -> working.hideHeldItems = value, this::standsHidden);
+        list.toggle(t("option.hide_nametags"), null,
+                () -> working.hideNameTags, value -> working.hideNameTags = value, this::standsHidden);
+        list.cycle(t("option.marker_only"), t("option.marker_only.desc"), List.of(false, true),
+                markers -> t(markers ? "option.marker_only.markers" : "option.marker_only.all"),
+                () -> working.markerOnly, value -> working.markerOnly = value, this::standsHidden);
+    }
+
+    private static Component t(String key) {
+        return Component.translatable("cleanstands." + key);
     }
 
     private boolean enabled() {
-        return workingConfig.enabled;
+        return working.enabled;
     }
 
-    private boolean framesEnabled() {
-        return workingConfig.enabled && workingConfig.optimizeItemFrames;
+    private boolean framesSimplified() {
+        return working.enabled && working.optimizeItemFrames;
     }
 
-    private void refreshAll() {
+    private boolean standsHidden() {
+        return working.enabled && working.hideArmorStands;
+    }
+
+    private void changed() {
+        working.normalize();
+        CleanStandsConfig.setInstance(working);
         for (ListTab tab : tabs) {
             tab.list.refresh();
         }
+    }
+
+    private List<Component> overviewStats() {
+        RenderStats.Snapshot stats = RenderStats.latest();
+        List<Component> lines = statusLines(stats);
+        if (lines != null) {
+            return lines;
+        }
+        return List.of(framesLine(stats), facesLine(stats), itemsLine(stats), signsLine(stats), textLine(stats), standsLine(stats));
+    }
+
+    private List<Component> frameStats() {
+        RenderStats.Snapshot stats = RenderStats.latest();
+        List<Component> lines = statusLines(stats);
+        return lines != null ? lines : List.of(framesLine(stats), facesLine(stats), itemsLine(stats));
+    }
+
+    private List<Component> signStats() {
+        RenderStats.Snapshot stats = RenderStats.latest();
+        List<Component> lines = statusLines(stats);
+        return lines != null ? lines : List.of(signsLine(stats), textLine(stats));
+    }
+
+    private List<Component> standStats() {
+        RenderStats.Snapshot stats = RenderStats.latest();
+        List<Component> lines = statusLines(stats);
+        return lines != null ? lines : List.of(standsLine(stats), textLine(stats));
+    }
+
+    private List<Component> statusLines(RenderStats.Snapshot stats) {
+        if (!working.enabled) {
+            return List.of(t("stats.off"));
+        }
+        if (this.minecraft == null || this.minecraft.level == null || !stats.live()) {
+            return List.of(t("stats.idle"));
+        }
+        return null;
+    }
+
+    private static Component framesLine(RenderStats.Snapshot stats) {
+        return Component.translatable("cleanstands.stats.frames", stats.framesDrawn(), stats.framesOccluded());
+    }
+
+    private static Component facesLine(RenderStats.Snapshot stats) {
+        return Component.translatable("cleanstands.stats.faces",
+                stats.percent(stats.quadsCulled(), stats.quadsChecked()), stats.quadsCulled(), stats.quadsChecked());
+    }
+
+    private static Component itemsLine(RenderStats.Snapshot stats) {
+        return Component.translatable("cleanstands.stats.items",
+                stats.percent(stats.itemReused(), stats.itemReused() + stats.itemBuilt()));
+    }
+
+    private static Component signsLine(RenderStats.Snapshot stats) {
+        return Component.translatable("cleanstands.stats.signs", stats.signsDrawn(), stats.signsOffscreen());
+    }
+
+    private static Component textLine(RenderStats.Snapshot stats) {
+        return Component.translatable("cleanstands.stats.text",
+                stats.percent(stats.textReused(), stats.textReused() + stats.textBuilt()));
+    }
+
+    private static Component standsLine(RenderStats.Snapshot stats) {
+        return Component.translatable("cleanstands.stats.stands", stats.standsDrawn(), stats.standsNameOnly(), stats.standsOccluded());
+    }
+
+    private List<Component> presetNames() {
+        List<Component> names = new ArrayList<>();
+        for (ConfigPreset preset : ConfigPreset.values()) {
+            names.add(t("preset." + preset.id()));
+        }
+        names.add(t("preset.custom"));
+        return names;
+    }
+
+    private Component presetLabel() {
+        ConfigPreset preset = ConfigPreset.detect(working);
+        return t("preset." + (preset == null ? "custom" : preset.id()));
+    }
+
+    private Component presetDescription() {
+        ConfigPreset preset = ConfigPreset.detect(working);
+        return t("preset." + (preset == null ? "custom" : preset.id()) + ".desc");
+    }
+
+    private void cyclePreset() {
+        ConfigPreset current = ConfigPreset.detect(working);
+        ConfigPreset next = current == null ? ConfigPreset.LOSSLESS : current.next();
+        next.applyTo(working);
     }
 
     @Override
@@ -159,33 +291,22 @@ public class CleanStandsConfigScreen extends Screen {
     }
 
     private void resetDefaults() {
-        CleanStandsConfig defaults = new CleanStandsConfig();
-        workingConfig.enabled = defaults.enabled;
-        workingConfig.hideArmorStands = defaults.hideArmorStands;
-        workingConfig.hideModels = defaults.hideModels;
-        workingConfig.hideHeldItems = defaults.hideHeldItems;
-        workingConfig.hideNameTags = defaults.hideNameTags;
-        workingConfig.markerOnly = defaults.markerOnly;
-        workingConfig.optimizeHolograms = defaults.optimizeHolograms;
-        workingConfig.showNotifications = defaults.showNotifications;
-        workingConfig.playSounds = defaults.playSounds;
-        workingConfig.optimizeItemFrames = defaults.optimizeItemFrames;
-        workingConfig.hideItemFrameModels = defaults.hideItemFrameModels;
-        workingConfig.cullEmptyItemFrames = defaults.cullEmptyItemFrames;
-        workingConfig.cullBackFacingItemFrames = defaults.cullBackFacingItemFrames;
-        workingConfig.itemFrameRenderDistance = defaults.itemFrameRenderDistance;
-        workingConfig.itemFrameRenderBudget = defaults.itemFrameRenderBudget;
-        workingConfig.optimizeSigns = defaults.optimizeSigns;
-        workingConfig.signTextRenderDistance = defaults.signTextRenderDistance;
-        refreshAll();
+        working.copyFrom(new CleanStandsConfig());
+        changed();
+    }
+
+    private void cancel() {
+        CleanStandsConfig.setInstance(original);
+        close();
     }
 
     private void saveAndClose() {
-        CleanStandsConfig.save(workingConfig);
-        closeScreen();
+        CleanStandsConfig.save(working);
+        close();
     }
 
-    private void closeScreen() {
+    private void close() {
+        closing = true;
         if (this.minecraft != null) {
             this.minecraft.setScreenAndShow(parent);
         }
@@ -193,7 +314,15 @@ public class CleanStandsConfigScreen extends Screen {
 
     @Override
     public void onClose() {
-        closeScreen();
+        saveAndClose();
+    }
+
+    @Override
+    public void removed() {
+        if (!closing) {
+            CleanStandsConfig.save(working);
+        }
+        super.removed();
     }
 
     @Override
@@ -201,54 +330,49 @@ public class CleanStandsConfigScreen extends Screen {
         if (tabBar != null && tabBar.keyPressed(event)) {
             return true;
         }
-        if (super.keyPressed(event)) {
-            return true;
-        }
-        if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
-            saveAndClose();
-            return true;
-        }
-        return false;
+        return super.keyPressed(event);
+    }
+
+    private List<Component> standModeNames() {
+        return List.of(t("mode.visible"), t("mode.hidden"), t("mode.names_only"), t("mode.custom"));
     }
 
     private Component armorStandModeLabel() {
-        if (!workingConfig.enabled || !workingConfig.hideArmorStands) {
-            return Component.translatable("cleanstands.mode.visible");
+        if (!working.hideArmorStands) {
+            return t("mode.visible");
         }
-        if (workingConfig.isNamesOnlyMode()) {
-            return Component.translatable("cleanstands.mode.names_only");
+        if (working.isNamesOnlyMode()) {
+            return t("mode.names_only");
         }
-        if (workingConfig.hideModels && workingConfig.hideHeldItems && workingConfig.hideNameTags) {
-            return Component.translatable("cleanstands.mode.hidden");
+        if (working.hideModels && working.hideHeldItems && working.hideNameTags && !working.markerOnly) {
+            return t("mode.hidden");
         }
-        return Component.translatable("cleanstands.mode.custom");
+        return t("mode.custom");
     }
 
     private void cycleArmorStandMode() {
-        workingConfig.enabled = true;
-        workingConfig.markerOnly = false;
-
-        if (!workingConfig.hideArmorStands) {
-            workingConfig.hideArmorStands = true;
-            workingConfig.hideModels = true;
-            workingConfig.hideHeldItems = true;
-            workingConfig.hideNameTags = true;
-        } else if (workingConfig.hideModels && workingConfig.hideHeldItems && workingConfig.hideNameTags) {
-            workingConfig.hideNameTags = false;
+        working.markerOnly = false;
+        if (!working.hideArmorStands) {
+            working.hideArmorStands = true;
+            working.hideModels = true;
+            working.hideHeldItems = true;
+            working.hideNameTags = true;
+        } else if (working.hideModels && working.hideHeldItems && working.hideNameTags) {
+            working.hideNameTags = false;
         } else {
-            workingConfig.hideArmorStands = false;
+            working.hideArmorStands = false;
         }
     }
 
     private static Component distanceLabel(int distance) {
         return distance <= 0
-                ? Component.translatable("cleanstands.state.unlimited")
+                ? t("state.unlimited")
                 : Component.translatable("cleanstands.state.blocks", distance);
     }
 
     private static Component itemFrameBudgetLabel(int budget) {
         return budget <= 0
-                ? Component.translatable("cleanstands.state.unlimited")
+                ? t("state.unlimited")
                 : Component.translatable("cleanstands.state.frames", budget);
     }
 

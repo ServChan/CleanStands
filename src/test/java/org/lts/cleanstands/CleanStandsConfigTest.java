@@ -26,8 +26,15 @@ public class CleanStandsConfigTest {
         assertTrue(config.hideItemFrameModels, "item-frame models should be hidden by default");
         assertTrue(config.cullEmptyItemFrames, "invisible empty frames should be culled by default");
         assertTrue(config.cullBackFacingItemFrames, "back-facing frames should be culled by default");
-        assertEquals(32, config.itemFrameRenderDistance, "distant item frames should be culled after 32 blocks");
-        assertEquals(128, config.itemFrameRenderBudget, "only the nearest 128 frames should render by default");
+        assertEquals(0, config.itemFrameRenderDistance, "item frames keep the vanilla distance by default");
+        assertEquals(0, config.itemFrameRenderBudget, "no item frame limit by default");
+        assertTrue(config.cullHiddenFrames, "frames behind walls should be skipped by default");
+        assertTrue(config.cullHiddenStands, "stands behind walls should be skipped by default");
+        assertTrue(config.cullItemFaces, "hidden item faces should be skipped by default");
+        assertTrue(config.cacheItemModels, "item models in frames should be cached by default");
+        assertTrue(config.cullOffscreenSigns, "off-screen signs should be skipped by default");
+        assertTrue(config.cacheTextLayout, "text layouts should be cached by default");
+        assertTrue(config.fastNameTags, "label-only stands should take the fast path by default");
         assertTrue(config.optimizeSigns, "sign text optimizations should be enabled by default");
         assertEquals(0, config.signTextRenderDistance, "sign text keeps the vanilla distance by default");
     }
@@ -73,8 +80,8 @@ public class CleanStandsConfigTest {
         assertTrue(parsed.hideArmorStands);
         assertTrue(parsed.markerOnly);
         assertFalse(parsed.hideNameTags);
-        assertEquals(32, parsed.itemFrameRenderDistance);
-        assertEquals(128, parsed.itemFrameRenderBudget);
+        assertEquals(0, parsed.itemFrameRenderDistance);
+        assertEquals(0, parsed.itemFrameRenderBudget);
     }
 
     @Test
@@ -82,7 +89,7 @@ public class CleanStandsConfigTest {
         CleanStandsConfig config = new CleanStandsConfig();
         config.itemFrameRenderDistance = -1;
         config.normalize();
-        assertEquals(32, config.itemFrameRenderDistance);
+        assertEquals(CleanStandsConfig.DEFAULT_ITEM_FRAME_DISTANCE, config.itemFrameRenderDistance);
 
         config.itemFrameRenderDistance = 0;
         config.normalize();
@@ -90,7 +97,7 @@ public class CleanStandsConfigTest {
 
         config.itemFrameRenderBudget = -1;
         config.normalize();
-        assertEquals(128, config.itemFrameRenderBudget);
+        assertEquals(CleanStandsConfig.DEFAULT_ITEM_FRAME_BUDGET, config.itemFrameRenderBudget);
 
         config.itemFrameRenderBudget = 0;
         config.normalize();
@@ -118,8 +125,78 @@ public class CleanStandsConfigTest {
         assertTrue(parsed.cullEmptyItemFrames);
         assertTrue(parsed.cullBackFacingItemFrames);
         assertTrue(parsed.optimizeHolograms);
-        assertEquals(32, parsed.itemFrameRenderDistance);
-        assertEquals(128, parsed.itemFrameRenderBudget);
+        assertTrue(parsed.cullHiddenFrames);
+        assertTrue(parsed.cacheTextLayout);
+        assertEquals(0, parsed.itemFrameRenderDistance);
+        assertEquals(0, parsed.itemFrameRenderBudget);
+    }
+
+    @Test
+    public void testCopyFromAndCopyKeepEveryField() {
+        CleanStandsConfig changed = new CleanStandsConfig();
+        changed.cullHiddenFrames = false;
+        changed.cullHiddenStands = false;
+        changed.cullItemFaces = false;
+        changed.cacheItemModels = false;
+        changed.cullOffscreenSigns = false;
+        changed.cacheTextLayout = false;
+        changed.fastNameTags = false;
+        changed.itemFrameRenderBudget = 256;
+
+        CleanStandsConfig target = new CleanStandsConfig();
+        target.copyFrom(changed);
+        assertEquals(changed, target);
+        assertEquals(changed, changed.copy());
+        assertEquals(changed.hashCode(), changed.copy().hashCode());
+    }
+
+    @Test
+    public void testLosslessSwitchesFollowMasterToggle() {
+        CleanStandsConfig config = new CleanStandsConfig();
+        assertTrue(config.cullsHiddenFrames());
+        assertTrue(config.cullsItemFaces());
+        assertTrue(config.cachesTextLayout());
+
+        config.enabled = false;
+        assertFalse(config.cullsHiddenFrames());
+        assertFalse(config.cullsHiddenStands());
+        assertFalse(config.cullsItemFaces());
+        assertFalse(config.cachesItemModels());
+        assertFalse(config.cullsOffscreenSigns());
+        assertFalse(config.cachesTextLayout());
+        assertFalse(config.usesFastNameTags());
+    }
+
+    @Test
+    public void testFrameLimitsNeedSimplification() {
+        CleanStandsConfig config = new CleanStandsConfig();
+        config.itemFrameRenderBudget = 128;
+        assertTrue(config.limitsItemFrames());
+
+        config.optimizeItemFrames = false;
+        assertFalse(config.limitsItemFrames());
+        assertTrue(config.handlesItemFrames(), "back-facing frames are still skipped without simplification");
+
+        config.cullBackFacingItemFrames = false;
+        assertFalse(config.handlesItemFrames());
+    }
+
+    @Test
+    public void testStandDrawDecisions() {
+        CleanStandsConfig config = new CleanStandsConfig();
+        assertFalse(config.drawsStandModel(false, false, false), "hidden mode drops the model");
+        assertFalse(config.drawsStandEquipment(false, false, true), "hidden mode drops the equipment");
+
+        config.hideArmorStands = false;
+        assertTrue(config.drawsStandModel(false, false, false));
+        assertFalse(config.drawsStandModel(true, true, true), "an invisible stand draws no model");
+        assertTrue(config.drawsStandEquipment(false, false, true));
+        assertFalse(config.drawsStandEquipment(false, false, false));
+
+        config.hideArmorStands = true;
+        config.markerOnly = true;
+        assertTrue(config.drawsStandModel(false, false, false), "decorative stands stay in marker-only mode");
+        assertFalse(config.drawsStandModel(true, false, false));
     }
 
     @Test

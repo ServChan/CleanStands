@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.layers.WingsLayer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import org.lts.cleanstands.CleanStandsConfig;
+import org.lts.cleanstands.render.NameOnlyState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -31,7 +32,8 @@ public abstract class LivingEntityRendererMixin {
             at = @At("HEAD"), cancellable = true)
     private void cleanstands$shouldRenderLayers(LivingEntityRenderState state, CallbackInfoReturnable<Boolean> cir) {
         CleanStandsConfig config = CleanStandsConfig.getInstance();
-        if (config.shouldHideLayers(state)
+        if (NameOnlyState.isNameOnly(state)
+                || config.shouldHideLayers(state)
                 || (config.shouldSkipEmptyLayers(state) && cleanstands$hasOnlyEquipmentLayers())) {
             cir.setReturnValue(false);
         }

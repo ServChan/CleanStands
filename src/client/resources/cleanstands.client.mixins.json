@@ -4,11 +4,24 @@
   "compatibilityLevel": "JAVA_17",
   "client": [
     "AbstractSignRendererMixin",
-    "EntityRendererMixin",
     "ArmorStandMixin",
+    "ArmorStandRenderStateMixin",
     "ArmorStandRendererMixin",
+    "BlockModelFeatureRendererMixin",
+    "EntityRendererMixin",
+    "FontManagerMixin",
+    "ItemFeatureRendererMixin",
+    "ItemFrameMixin",
+    "ItemFrameRenderStateMixin",
     "ItemFrameRendererMixin",
-    "LivingEntityRendererMixin"
+    "LevelExtractorMixin",
+    "LevelRendererMixin",
+    "LivingEntityRendererMixin",
+    "ModelManagerMixin",
+    "MutableComponentMixin",
+    "RenderSectionMixin",
+    "SubmitNodeCollectionMixin",
+    "TextFeatureRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

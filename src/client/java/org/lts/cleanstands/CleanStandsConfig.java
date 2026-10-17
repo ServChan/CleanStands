@@ -43,6 +43,9 @@ public class CleanStandsConfig {
     private static final ModLog LOGGER = ModLog.root();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
+    public static final int DEFAULT_ITEM_FRAME_DISTANCE = 0;
+    public static final int DEFAULT_ITEM_FRAME_BUDGET = 0;
+
     private static volatile CleanStandsConfig INSTANCE;
 
     public boolean enabled = true;
@@ -59,10 +62,17 @@ public class CleanStandsConfig {
     public boolean cullEmptyItemFrames = true;
     public boolean cullBackFacingItemFrames = true;
     public boolean optimizeSigns = true;
+    public boolean cullHiddenFrames = true;
+    public boolean cullHiddenStands = true;
+    public boolean cullItemFaces = true;
+    public boolean cacheItemModels = true;
+    public boolean cullOffscreenSigns = true;
+    public boolean cacheTextLayout = true;
+    public boolean fastNameTags = true;
 
-    public int itemFrameRenderDistance = 32;
+    public int itemFrameRenderDistance = DEFAULT_ITEM_FRAME_DISTANCE;
 
-    public int itemFrameRenderBudget = 128;
+    public int itemFrameRenderBudget = DEFAULT_ITEM_FRAME_BUDGET;
 
     public int signTextRenderDistance = 0;
 
@@ -88,6 +98,13 @@ public class CleanStandsConfig {
             this.itemFrameRenderBudget = other.itemFrameRenderBudget;
             this.optimizeSigns = other.optimizeSigns;
             this.signTextRenderDistance = other.signTextRenderDistance;
+            this.cullHiddenFrames = other.cullHiddenFrames;
+            this.cullHiddenStands = other.cullHiddenStands;
+            this.cullItemFaces = other.cullItemFaces;
+            this.cacheItemModels = other.cacheItemModels;
+            this.cullOffscreenSigns = other.cullOffscreenSigns;
+            this.cacheTextLayout = other.cacheTextLayout;
+            this.fastNameTags = other.fastNameTags;
         }
     }
 
@@ -113,6 +130,97 @@ public class CleanStandsConfig {
 
     public CleanStandsConfig copy() {
         return new CleanStandsConfig(this);
+    }
+
+    public void copyFrom(CleanStandsConfig other) {
+        CleanStandsConfig source = other != null ? other : new CleanStandsConfig();
+        this.enabled = source.enabled;
+        this.hideArmorStands = source.hideArmorStands;
+        this.hideModels = source.hideModels;
+        this.hideHeldItems = source.hideHeldItems;
+        this.hideNameTags = source.hideNameTags;
+        this.markerOnly = source.markerOnly;
+        this.optimizeHolograms = source.optimizeHolograms;
+        this.showNotifications = source.showNotifications;
+        this.playSounds = source.playSounds;
+        this.optimizeItemFrames = source.optimizeItemFrames;
+        this.hideItemFrameModels = source.hideItemFrameModels;
+        this.cullEmptyItemFrames = source.cullEmptyItemFrames;
+        this.cullBackFacingItemFrames = source.cullBackFacingItemFrames;
+        this.itemFrameRenderDistance = source.itemFrameRenderDistance;
+        this.itemFrameRenderBudget = source.itemFrameRenderBudget;
+        this.optimizeSigns = source.optimizeSigns;
+        this.signTextRenderDistance = source.signTextRenderDistance;
+        this.cullHiddenFrames = source.cullHiddenFrames;
+        this.cullHiddenStands = source.cullHiddenStands;
+        this.cullItemFaces = source.cullItemFaces;
+        this.cacheItemModels = source.cacheItemModels;
+        this.cullOffscreenSigns = source.cullOffscreenSigns;
+        this.cacheTextLayout = source.cacheTextLayout;
+        this.fastNameTags = source.fastNameTags;
+    }
+
+    public boolean cullsHiddenFrames() {
+        return enabled && cullHiddenFrames;
+    }
+
+    public boolean cullsHiddenStands() {
+        return enabled && cullHiddenStands;
+    }
+
+    public boolean cullsItemFaces() {
+        return enabled && cullItemFaces;
+    }
+
+    public boolean cachesItemModels() {
+        return enabled && cacheItemModels;
+    }
+
+    public boolean cullsOffscreenSigns() {
+        return enabled && cullOffscreenSigns;
+    }
+
+    public boolean cachesTextLayout() {
+        return enabled && cacheTextLayout;
+    }
+
+    public boolean usesFastNameTags() {
+        return enabled && fastNameTags;
+    }
+
+    boolean drawsStandModel(boolean isMarker, boolean isInvisible, boolean invisibleToPlayer) {
+        if (enabled && hideArmorStands && hideModels && targetsStand(isMarker, isInvisible)) {
+            return false;
+        }
+        return !invisibleToPlayer;
+    }
+
+    boolean drawsStandEquipment(boolean isMarker, boolean isInvisible, boolean hasEquipment) {
+        if (enabled && hideArmorStands && hideHeldItems && targetsStand(isMarker, isInvisible)) {
+            return false;
+        }
+        return hasEquipment;
+    }
+
+    public boolean onlyNameTagDrawn(ArmorStand stand, boolean occluded) {
+        if (!usesFastNameTags() || stand.isPassenger() || stand.displayFireAnimation()) {
+            return false;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        Player player = minecraft.player;
+        if (player == null || minecraft.shouldEntityAppearGlowing(stand)) {
+            return false;
+        }
+        if (occluded) {
+            return true;
+        }
+        boolean invisibleToPlayer = stand.isInvisible() && stand.isInvisibleTo(player);
+        return !drawsStandModel(stand.isMarker(), stand.isInvisible(), invisibleToPlayer)
+                && !drawsStandEquipment(stand.isMarker(), stand.isInvisible(), hasEquipment(stand));
+    }
+
+    public boolean showsStandNameTag(ArmorStand stand) {
+        return stand.isCustomNameVisible() && stand.hasCustomName() && !shouldHideName(stand);
     }
 
     private boolean targetsStand(boolean isMarker, boolean isInvisible) {
@@ -227,7 +335,7 @@ public class CleanStandsConfig {
     }
 
     public boolean shouldCullItemFrame(Entity entity, double cameraX, double cameraY, double cameraZ) {
-        if (!enabled || !optimizeItemFrames || !(entity instanceof ItemFrame frame)) {
+        if (!handlesItemFrames() || !(entity instanceof ItemFrame frame)) {
             return false;
         }
 
@@ -240,18 +348,26 @@ public class CleanStandsConfig {
             return true;
         }
 
-        return ItemFrameBudgetManager.shouldCull(frame);
+        return optimizeItemFrames && ItemFrameBudgetManager.shouldCull(frame);
+    }
+
+    public boolean handlesItemFrames() {
+        return enabled && (optimizeItemFrames || cullBackFacingItemFrames);
+    }
+
+    public boolean limitsItemFrames() {
+        return enabled && optimizeItemFrames && itemFrameRenderBudget > 0;
     }
 
     public boolean shouldCullItemFrameBeforeBudget(ItemFrame frame, double cameraX, double cameraY, double cameraZ) {
-        if (!enabled || !optimizeItemFrames || frame == null) {
+        if (!handlesItemFrames() || frame == null) {
             return false;
         }
-        if (cullEmptyItemFrames && hideItemFrameModels && frame.getItem().isEmpty()) {
+        if (optimizeItemFrames && cullEmptyItemFrames && hideItemFrameModels && frame.getItem().isEmpty()) {
             return true;
         }
 
-        if (itemFrameRenderDistance > 0) {
+        if (optimizeItemFrames && itemFrameRenderDistance > 0) {
             double dx = frame.getX() - cameraX;
             double dy = frame.getY() - cameraY;
             double dz = frame.getZ() - cameraZ;
@@ -319,11 +435,11 @@ public class CleanStandsConfig {
     public void normalize() {
         itemFrameRenderDistance = switch (itemFrameRenderDistance) {
             case 0, 16, 24, 32, 48, 64, 96 -> itemFrameRenderDistance;
-            default -> 32;
+            default -> DEFAULT_ITEM_FRAME_DISTANCE;
         };
         itemFrameRenderBudget = switch (itemFrameRenderBudget) {
             case 0, 64, 96, 128, 192, 256, 384 -> itemFrameRenderBudget;
-            default -> 128;
+            default -> DEFAULT_ITEM_FRAME_BUDGET;
         };
         signTextRenderDistance = switch (signTextRenderDistance) {
             case 0, 16, 24, 32, 48 -> signTextRenderDistance;
@@ -531,7 +647,14 @@ public class CleanStandsConfig {
                 itemFrameRenderDistance == that.itemFrameRenderDistance &&
                 itemFrameRenderBudget == that.itemFrameRenderBudget &&
                 optimizeSigns == that.optimizeSigns &&
-                signTextRenderDistance == that.signTextRenderDistance;
+                signTextRenderDistance == that.signTextRenderDistance &&
+                cullHiddenFrames == that.cullHiddenFrames &&
+                cullHiddenStands == that.cullHiddenStands &&
+                cullItemFaces == that.cullItemFaces &&
+                cacheItemModels == that.cacheItemModels &&
+                cullOffscreenSigns == that.cullOffscreenSigns &&
+                cacheTextLayout == that.cacheTextLayout &&
+                fastNameTags == that.fastNameTags;
     }
 
     @Override
@@ -539,6 +662,7 @@ public class CleanStandsConfig {
         return Objects.hash(enabled, hideArmorStands, hideModels, hideHeldItems, hideNameTags, markerOnly,
                 optimizeHolograms, showNotifications, playSounds, optimizeItemFrames, hideItemFrameModels,
                 cullEmptyItemFrames, cullBackFacingItemFrames, itemFrameRenderDistance, itemFrameRenderBudget,
-                optimizeSigns, signTextRenderDistance);
+                optimizeSigns, signTextRenderDistance, cullHiddenFrames, cullHiddenStands, cullItemFaces,
+                cacheItemModels, cullOffscreenSigns, cacheTextLayout, fastNameTags);
     }
 }

@@ -7,13 +7,15 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.scores.PlayerTeam;
 import org.lts.cleanstands.NameTagCache;
+import org.lts.cleanstands.render.EntityCulling;
+import org.lts.cleanstands.render.StableComponent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
 import java.util.Objects;
 
 @Mixin(ArmorStand.class)
-public abstract class ArmorStandMixin extends LivingEntity implements NameTagCache {
+public abstract class ArmorStandMixin extends LivingEntity implements NameTagCache, EntityCulling.OcclusionMark {
     @Unique
     private Component cleanstands$displayName;
     @Unique
@@ -26,6 +28,8 @@ public abstract class ArmorStandMixin extends LivingEntity implements NameTagCac
     private Component cleanstands$keySuffix;
     @Unique
     private Object cleanstands$keyColor;
+    @Unique
+    private int cleanstands$occludedFrame = -1;
 
     protected ArmorStandMixin(EntityType<? extends LivingEntity> type, Level level) {
         super(type, level);
@@ -45,6 +49,7 @@ public abstract class ArmorStandMixin extends LivingEntity implements NameTagCac
                 || suffix != cleanstands$keySuffix
                 || !Objects.equals(color, cleanstands$keyColor)) {
             cleanstands$displayName = this.getDisplayName();
+            StableComponent.markStable(cleanstands$displayName);
             cleanstands$keyCustomName = customName;
             cleanstands$keyTeam = team;
             cleanstands$keyPrefix = prefix;
@@ -52,5 +57,15 @@ public abstract class ArmorStandMixin extends LivingEntity implements NameTagCac
             cleanstands$keyColor = color;
         }
         return cleanstands$displayName;
+    }
+
+    @Override
+    public int cleanstands$occludedFrame() {
+        return cleanstands$occludedFrame;
+    }
+
+    @Override
+    public void cleanstands$markOccluded(int frame) {
+        cleanstands$occludedFrame = frame;
     }
 }
