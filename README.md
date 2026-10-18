@@ -3,7 +3,7 @@
 [![Minecraft Version](https://img.shields.io/badge/Minecraft-26.3-brightgreen?style=flat-square&logo=minecraft)](README.md)
 [![Platform](https://img.shields.io/badge/Platform-Fabric-blue?style=flat-square&logo=fabric)](README.md)
 [![Java Target](https://img.shields.io/badge/Java-25-orange?style=flat-square&logo=openjdk)](README.md)
-[![Mod Version](https://img.shields.io/badge/Version-1.6.0-purple?style=flat-square)](README.md)
+[![Mod Version](https://img.shields.io/badge/Version-1.5.1-purple?style=flat-square)](README.md)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 
 Client-side Fabric mod that hides armor stands, their equipment and holograms, and optimizes item frames with hotkeys and an in-game settings GUI, for cleaner and faster crowded areas.
@@ -46,7 +46,7 @@ Client-side Fabric mod that hides armor stands, their equipment and holograms, a
 ### Установка
 
 1. **Fabric Loader** `0.19.3+` и **Fabric API**.
-2. Скопируйте `cleanstands-1.6.0.jar` из `build/libs/` в папку `mods/`.
+2. Скопируйте `cleanstands-1.5.1.jar` из `build/libs/` в папку `mods/`.
 3. **Mod Menu** — опционально, открывает экран настроек.
 
 **Требования:** Minecraft `26.3` · Java `25` · только клиент.
@@ -57,7 +57,7 @@ Client-side Fabric mod that hides armor stands, their equipment and holograms, a
 .\gradlew.bat clean build
 ```
 
-Готовый JAR: `build/libs/cleanstands-1.6.0.jar`.
+Готовый JAR: `build/libs/cleanstands-1.5.1.jar`.
 
 ---
 
@@ -99,7 +99,7 @@ A screen with vanilla tabs Overview, Item Frames, Signs and Armor Stands; opened
 ### Installation
 
 1. **Fabric Loader** `0.19.3+` and **Fabric API**.
-2. Copy `cleanstands-1.6.0.jar` from `build/libs/` into `mods/`.
+2. Copy `cleanstands-1.5.1.jar` from `build/libs/` into `mods/`.
 3. **Mod Menu** — optional, opens the settings screen.
 
 **Requirements:** Minecraft `26.3` · Java `25` · client-only.
@@ -110,7 +110,7 @@ A screen with vanilla tabs Overview, Item Frames, Signs and Armor Stands; opened
 .\gradlew.bat clean build
 ```
 
-Output JAR: `build/libs/cleanstands-1.6.0.jar`.
+Output JAR: `build/libs/cleanstands-1.5.1.jar`.
 
 ## Лицензия / License
 
