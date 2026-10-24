@@ -8,6 +8,8 @@
 
 Client-side Fabric mod that hides armor stands, their equipment and holograms, and optimizes item frames with hotkeys and an in-game settings GUI, for cleaner and faster crowded areas.
 
+**Руководство / User guide:** [Русский](docs/USER_GUIDE_RU.md) · [English](docs/USER_GUIDE_EN.md)
+
 ## Русский
 
 ### Что это
@@ -33,9 +35,9 @@ Client-side Fabric mod that hides armor stands, their equipment and holograms, a
 
 | Действие | Клавиша по умолчанию | Переназначение |
 |---|---|---|
-| Скрыть/показать стойки и голограммы | не назначена | Options → Controls → CleanStands |
-| Переключить упрощение рамок | не назначена | Options → Controls → CleanStands |
-| Открыть экран настроек CleanStands | не назначена | Options → Controls → CleanStands |
+| Скрыть/показать стойки и голограммы | не назначена | Настройки → Управление → CleanStands |
+| Переключить упрощение рамок | не назначена | Настройки → Управление → CleanStands |
+| Открыть экран настроек CleanStands | не назначена | Настройки → Управление → CleanStands |
 
 Все клавиши не назначены по умолчанию, чтобы не конфликтовать с другими модами — назначьте нужные в меню управления.
 
