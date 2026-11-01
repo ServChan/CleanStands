@@ -1,3 +1,5 @@
+<p align="center"><img src="src/client/resources/assets/cleanstands/icon.png" width="96" alt="CleanStands icon"></p>
+
 # CleanStands
 
 [![Minecraft Version](https://img.shields.io/badge/Minecraft-26.3-brightgreen?style=flat-square&logo=minecraft)](README.md)
